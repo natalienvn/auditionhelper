@@ -5,6 +5,7 @@ import {
   fetchPracticeLog, insertPractice, deletePracticeDB, updatePracticeDB,
   fetchReadiness, upsertReadiness,
   fetchSettings, upsertSettings,
+  savePushSubscription, removePushSubscription,
   // Friends feature
   fetchMyProfile, updateMyProfile,
   searchUserByEmail, searchUserByInviteCode,
@@ -30,6 +31,58 @@ const READINESS_COLORS = {
   "Performance Ready":"bg-green-100 text-green-700"
 };
 const RVAL = {"Not Started":0,"Rough":1,"In Progress":2,"Nearly Ready":3,"Performance Ready":4};
+
+const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || "";
+
+function urlBase64ToUint8Array(base64String) {
+  var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  var rawData = atob(base64);
+  var outputArray = new Uint8Array(rawData.length);
+  for (var i = 0; i < rawData.length; i++) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
+}
+
+async function subscribeToPush(userId) {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  if (!VAPID_PUBLIC_KEY) return null;
+  try {
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    });
+    await savePushSubscription(userId, sub);
+    return sub;
+  } catch (err) {
+    console.error("Push subscription failed:", err);
+    return null;
+  }
+}
+
+async function unsubscribeFromPush(userId) {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await removePushSubscription(userId, sub.endpoint);
+      await sub.unsubscribe();
+    }
+  } catch (err) {
+    console.error("Push unsubscribe failed:", err);
+  }
+}
+
+async function getPushSubscription() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  try {
+    var reg = await navigator.serviceWorker.ready;
+    return await reg.pushManager.getSubscription();
+  } catch (err) {
+    return null;
+  }
+}
 
 const DEFAULT_SETTINGS = {
   excerptTimerMins: 20,
@@ -844,10 +897,43 @@ function MilestonesTab(props) {
 function SettingsPanel(props) {
   var settings = props.settings;
   var onUpdate = props.onUpdate;
+  var userId = props.userId;
   var [et, setEt] = useState(settings.excerptTimerMins);
   var [st, setSt] = useState(settings.sessionTimerMins);
   var [miles, setMiles] = useState(settings.runThroughMilestones || DEFAULT_SETTINGS.runThroughMilestones);
   var [newM, setNewM] = useState({daysOut:"", label:""});
+  var [pushEnabled, setPushEnabled] = useState(false);
+  var [pushLoading, setPushLoading] = useState(false);
+  var [pushSupported, setPushSupported] = useState(true);
+
+  useEffect(function() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !VAPID_PUBLIC_KEY) {
+      setPushSupported(false);
+      return;
+    }
+    getPushSubscription().then(function(sub) {
+      setPushEnabled(!!sub);
+    });
+  }, []);
+
+  async function togglePush() {
+    setPushLoading(true);
+    try {
+      if (pushEnabled) {
+        await unsubscribeFromPush(userId);
+        setPushEnabled(false);
+      } else {
+        var perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          var sub = await subscribeToPush(userId);
+          setPushEnabled(!!sub);
+        }
+      }
+    } catch (err) {
+      console.error("Push toggle error:", err);
+    }
+    setPushLoading(false);
+  }
 
   function save() {
     onUpdate({...settings, excerptTimerMins: parseInt(et) || 20, sessionTimerMins: parseInt(st) || 120, runThroughMilestones: miles});
@@ -899,6 +985,30 @@ function SettingsPanel(props) {
           <Inp label="Description" value={newM.label} onChange={function(e){setNewM({...newM, label: e.target.value})}} placeholder="Play for a friend" />
           <Btn onClick={addMilestone} disabled={!newM.daysOut || !newM.label}>Add</Btn>
         </div>
+      </div>
+      <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+        <h3 className="font-semibold text-gray-800">🔔 Notifications</h3>
+        <p className="text-xs text-gray-500">Get phone notifications for upcoming auditions and milestones.</p>
+        {!pushSupported ? (
+          <div className="text-sm text-gray-400">
+            <p>Push notifications aren't available in this browser.</p>
+            <p className="text-xs mt-1">On iPhone: tap Share → "Add to Home Screen" first, then enable notifications here.</p>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-700">{pushEnabled ? "Notifications on" : "Notifications off"}</p>
+              <p className="text-xs text-gray-400">{pushEnabled ? "You'll get daily reminders for milestones and auditions" : "Enable to get reminders on your phone"}</p>
+            </div>
+            <button
+              onClick={togglePush}
+              disabled={pushLoading}
+              className={"relative inline-flex h-7 w-12 items-center rounded-full transition-colors " + (pushEnabled ? "bg-indigo-600" : "bg-gray-300")}
+            >
+              <span className={"inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform " + (pushEnabled ? "translate-x-6" : "translate-x-1")} />
+            </button>
+          </div>
+        )}
       </div>
       <div className="flex gap-2">
         <Btn onClick={save}>Save Settings</Btn>
@@ -2828,6 +2938,12 @@ export default function App(props) {
       }
     }
     load();
+    // Register service worker for push notifications
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(function(err) {
+        console.log("SW registration skipped:", err.message);
+      });
+    }
     return function() { cancelled = true; };
   }, []);
 
@@ -3238,7 +3354,7 @@ export default function App(props) {
       )}
 
       {tab === "settings" && (
-        <SettingsPanel settings={settings} onUpdate={updateSettings} />
+        <SettingsPanel settings={settings} onUpdate={updateSettings} userId={userId} />
       )}
 
       {(tab === "practice" || tab === "planner" || tab === "milestones") && (

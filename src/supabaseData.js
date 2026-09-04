@@ -334,3 +334,28 @@ export async function markAllEncouragmentsRead(userId) {
     .eq("read", false);
   if (error) throw error;
 }
+
+// ── Push Subscriptions ───────────────────────────────
+
+export async function savePushSubscription(userId, subscription) {
+  var keys = subscription.toJSON().keys;
+  var { error } = await supabase.from("push_subscriptions").upsert(
+    {
+      user_id: userId,
+      endpoint: subscription.endpoint,
+      p256dh: keys.p256dh,
+      auth: keys.auth,
+    },
+    { onConflict: "user_id,endpoint" }
+  );
+  if (error) throw error;
+}
+
+export async function removePushSubscription(userId, endpoint) {
+  var { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("user_id", userId)
+    .eq("endpoint", endpoint);
+  if (error) throw error;
+}
