@@ -437,6 +437,50 @@ function TimerWidget(props) {
   );
 }
 
+function ExcerptChip(props) {
+  var e = props.excerpt;
+  var onDelete = props.onDelete;
+  var onUpdate = props.onUpdate;
+  var [editing, setEditing] = useState(false);
+  var [draft, setDraft] = useState(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""});
+
+  function save() {
+    if (e.structured) {
+      if (!draft.piece.trim()) return;
+      onUpdate({...e, piece: draft.piece.trim(), movement: draft.movement.trim(), measures: draft.measures.trim()});
+    } else {
+      if (!draft.freeText.trim()) return;
+      onUpdate({...e, freeText: draft.freeText.trim()});
+    }
+    setEditing(false);
+  }
+
+  if (editing) {
+    return (
+      <div className="inline-flex items-center gap-1 bg-white border border-indigo-300 text-sm px-2 py-1 rounded-lg shadow-sm">
+        {e.structured ? (
+          <>
+            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-36 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.piece} onChange={function(ev){setDraft({...draft, piece: ev.target.value})}} placeholder="Piece" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
+            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-12 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.movement} onChange={function(ev){setDraft({...draft, movement: ev.target.value})}} placeholder="Mvt" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} />
+            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-16 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.measures} onChange={function(ev){setDraft({...draft, measures: ev.target.value})}} placeholder="mm." onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} />
+          </>
+        ) : (
+          <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-48 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.freeText} onChange={function(ev){setDraft({...draft, freeText: ev.target.value})}} onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
+        )}
+        <button onClick={save} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium px-1">✓</button>
+        <button onClick={function(){setEditing(false)}} className="text-xs text-gray-400 hover:text-gray-600 px-1">✕</button>
+      </div>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 bg-gray-100 text-sm px-3 py-1 rounded-full group">
+      <button onClick={function(){setEditing(true); setDraft(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""})}} className="hover:text-indigo-600 transition-colors" title="Edit">{excLabel(e)}</button>
+      <button onClick={onDelete} className="text-gray-400 hover:text-red-500 ml-1">&times;</button>
+    </span>
+  );
+}
+
 function ExcerptInput(props) {
   var excerpts = props.excerpts;
   var onChange = props.onChange;
@@ -599,16 +643,13 @@ function ExcerptInput(props) {
       {excerpts.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="text-xs text-gray-500">{excerpts.length} excerpt{excerpts.length !== 1 ? "s" : ""}</span>
+            <span className="text-xs text-gray-500">{excerpts.length} {isDMA ? "piece" : "excerpt"}{excerpts.length !== 1 ? "s" : ""}</span>
             {excerpts.length > 3 && <button onClick={function(){onChange([])}} className="text-xs text-red-400 hover:text-red-600">Clear all</button>}
           </div>
           <div className="flex flex-wrap gap-2">
             {excerpts.map(function(e) {
               return (
-                <span key={e.id} className="inline-flex items-center gap-1 bg-gray-100 text-sm px-3 py-1 rounded-full">
-                  {excLabel(e)}
-                  <button onClick={function(){onChange(excerpts.filter(function(x){return x.id !== e.id}))}} className="text-gray-400 hover:text-red-500 ml-1">&times;</button>
-                </span>
+                <ExcerptChip key={e.id} excerpt={e} onDelete={function(){onChange(excerpts.filter(function(x){return x.id !== e.id}))}} onUpdate={function(updated){onChange(excerpts.map(function(x){return x.id === e.id ? updated : x}))}} />
               );
             })}
           </div>
@@ -775,11 +816,16 @@ function AuditionForm(props) {
     s("milestones", (f.milestones || []).filter(function(_,i) { return i !== idx; }));
   }
 
-  var isDMA = auditionType === "dma" || f.type === "dma";
+  var isDMA = f.type === "dma";
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4 shadow-sm">
       <h3 className="font-semibold text-gray-800">{initial ? "Edit" : "New"} {isDMA ? "DMA Audition" : "Audition"}</h3>
+      <div className="flex gap-2 items-center">
+        <span className="text-xs text-gray-500">Type:</span>
+        <button onClick={function(){s("type","orchestral")}} className={"text-xs px-3 py-1 rounded-full border " + (!isDMA ? "bg-indigo-100 text-indigo-700 border-indigo-200 font-medium" : "text-gray-500 border-gray-200")}>Orchestral</button>
+        <button onClick={function(){s("type","dma")}} className={"text-xs px-3 py-1 rounded-full border " + (isDMA ? "bg-purple-100 text-purple-700 border-purple-200 font-medium" : "text-gray-500 border-gray-200")}>DMA</button>
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Inp label={isDMA ? "Program / School" : "Orchestra"} value={f.orchestra} onChange={function(e){s("orchestra",e.target.value)}} placeholder={isDMA ? "Juilliard DMA" : "Chicago Symphony Orchestra"} />
         <Inp label="Short Name" value={f.shortName} onChange={function(e){setShort(e.target.value)}} placeholder={isDMA ? "Juilliard" : "CSO"} />
