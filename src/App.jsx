@@ -95,6 +95,22 @@ const DEFAULT_SETTINGS = {
   ],
 };
 
+var DEFAULT_MILESTONES_ORCHESTRAL = [
+  {daysOut:21, label:"Play excerpts for a friend/colleague"},
+  {daysOut:14, label:"Full run-through for someone"},
+  {daysOut:7, label:"Mock audition (simulate real conditions)"},
+  {daysOut:3, label:"Final dress run-through"},
+];
+
+var DEFAULT_MILESTONES_DMA = [
+  {daysOut:45, label:"Submit pre-screening recording"},
+  {daysOut:30, label:"Complete full program run-through"},
+  {daysOut:21, label:"Play full program for a colleague"},
+  {daysOut:14, label:"Mock audition with Q&A"},
+  {daysOut:7, label:"Final run-through of full program"},
+  {daysOut:3, label:"Review all materials and logistics"},
+];
+
 var API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY || "";
 
 function gid() {
@@ -426,7 +442,8 @@ function ExcerptInput(props) {
   var onChange = props.onChange;
   var allAuditions = props.allAuditions || [];
   var currentAuditionId = props.currentAuditionId || "";
-  var [mode, setMode] = useState("free");
+  var isDMA = props.isDMA || false;
+  var [mode, setMode] = useState(isDMA ? "structured" : "free");
   var [draft, setDraft] = useState({freeText:"", piece:"", movement:"", measures:""});
   var [uploading, setUploading] = useState(false);
   var [err, setErr] = useState("");
@@ -568,14 +585,14 @@ function ExcerptInput(props) {
       )}
       {mode === "free" ? (
         <div className="flex gap-2">
-          <input className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder="e.g. Don Juan opening" value={draft.freeText} onChange={function(e){setDraft({...draft, freeText: e.target.value})}} onKeyDown={function(e){if(e.key==="Enter") add()}} />
+          <input className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder={isDMA ? "e.g. Chopin Ballade No. 1" : "e.g. Don Juan opening"} value={draft.freeText} onChange={function(e){setDraft({...draft, freeText: e.target.value})}} onKeyDown={function(e){if(e.key==="Enter") add()}} />
           <Btn onClick={add}>Add</Btn>
         </div>
       ) : (
         <div className="flex gap-2 flex-wrap items-end">
-          <Inp label="Piece" placeholder="Brahms Symphony No. 1" value={draft.piece} onChange={function(e){setDraft({...draft, piece: e.target.value})}} />
-          <Inp label="Movement" placeholder="IV" value={draft.movement} onChange={function(e){setDraft({...draft, movement: e.target.value})}} />
-          <Inp label="Measures" placeholder="1-20" value={draft.measures} onChange={function(e){setDraft({...draft, measures: e.target.value})}} />
+          <Inp label="Piece" placeholder={isDMA ? "Beethoven Sonata Op. 111" : "Brahms Symphony No. 1"} value={draft.piece} onChange={function(e){setDraft({...draft, piece: e.target.value})}} />
+          <Inp label="Movement" placeholder={isDMA ? "I" : "IV"} value={draft.movement} onChange={function(e){setDraft({...draft, movement: e.target.value})}} />
+          {!isDMA && <Inp label="Measures" placeholder="1-20" value={draft.measures} onChange={function(e){setDraft({...draft, measures: e.target.value})}} />}
           <Btn onClick={add}>Add</Btn>
         </div>
       )}
@@ -601,13 +618,136 @@ function ExcerptInput(props) {
   );
 }
 
+var OVERLAP_COLORS = [
+  "bg-indigo-100 text-indigo-700 border-indigo-200",
+  "bg-emerald-100 text-emerald-700 border-emerald-200",
+  "bg-amber-100 text-amber-700 border-amber-200",
+  "bg-rose-100 text-rose-700 border-rose-200",
+  "bg-cyan-100 text-cyan-700 border-cyan-200",
+  "bg-purple-100 text-purple-700 border-purple-200",
+  "bg-orange-100 text-orange-700 border-orange-200",
+];
+
+function OverlapMap(props) {
+  var auditions = props.auditions;
+  var isDMA = props.isDMA || false;
+
+  var active = auditions.filter(function(a) { return a.status === "Preparing"; });
+  if (active.length < 2) return null;
+
+  // Assign stable colors to auditions
+  var colorMap = {};
+  active.forEach(function(a, i) { colorMap[a.id] = OVERLAP_COLORS[i % OVERLAP_COLORS.length]; });
+
+  // Build a map of normKey → [{audition, excerpt}]
+  var repMap = {};
+  active.forEach(function(a) {
+    (a.excerpts || []).forEach(function(e) {
+      var key = normExcerpt(e);
+      if (!repMap[key]) repMap[key] = {label: excLabel(e), auditions: []};
+      var short = getShortName(a);
+      if (!repMap[key].auditions.find(function(x){return x.id === a.id})) {
+        repMap[key].auditions.push({id: a.id, short: short, color: colorMap[a.id]});
+      }
+    });
+  });
+
+  // Filter to only overlapping pieces (2+ auditions)
+  var overlaps = Object.values(repMap).filter(function(r) { return r.auditions.length >= 2; });
+  overlaps.sort(function(a, b) { return b.auditions.length - a.auditions.length; });
+
+  // Also find unique pieces per audition
+  var uniques = {};
+  active.forEach(function(a) {
+    uniques[a.id] = [];
+    (a.excerpts || []).forEach(function(e) {
+      var key = normExcerpt(e);
+      if (repMap[key] && repMap[key].auditions.length === 1) {
+        uniques[a.id].push(excLabel(e));
+      }
+    });
+  });
+
+  if (overlaps.length === 0) return null;
+
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-sm">
+      <div className="flex items-center gap-2">
+        <span className="text-base">🔗</span>
+        <h3 className="text-sm font-semibold text-gray-800">
+          {isDMA ? "Shared Repertoire" : "Shared Excerpts"} Across Auditions
+        </h3>
+        <span className="text-xs text-gray-400">({overlaps.length} overlap{overlaps.length !== 1 ? "s" : ""})</span>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-2">
+        {active.map(function(a) {
+          return (
+            <span key={a.id} className={"text-xs px-2 py-1 rounded-full border font-medium " + colorMap[a.id]}>
+              {getShortName(a)}
+            </span>
+          );
+        })}
+      </div>
+      <div className="space-y-2">
+        {overlaps.map(function(r, i) {
+          var intensity = r.auditions.length >= 3 ? "border-l-4 border-l-amber-400 bg-amber-50" : "border-l-4 border-l-indigo-300 bg-gray-50";
+          return (
+            <div key={i} className={"rounded-lg px-3 py-2 " + intensity}>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-sm font-medium text-gray-800">{r.label}</span>
+                <div className="flex gap-1">
+                  {r.auditions.map(function(a) {
+                    return (
+                      <span key={a.id} className={"text-xs px-2 py-0.5 rounded-full border font-medium " + a.color}>
+                        {a.short}
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+              {r.auditions.length >= 3 && (
+                <p className="text-xs text-amber-600 mt-1 font-medium">⭐ High priority — on {r.auditions.length} auditions</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {(function() {
+        var hasUniques = active.some(function(a) { return uniques[a.id] && uniques[a.id].length > 0; });
+        if (!hasUniques) return null;
+        return (
+          <div className="border-t border-gray-100 pt-3 space-y-2">
+            <p className="text-xs text-gray-500 font-medium">{isDMA ? "Unique repertoire" : "Unique excerpts"} (only on one audition):</p>
+            {active.map(function(a) {
+              if (!uniques[a.id] || uniques[a.id].length === 0) return null;
+              return (
+                <div key={a.id} className="flex items-start gap-2">
+                  <span className={"text-xs px-2 py-0.5 rounded-full border font-medium shrink-0 " + colorMap[a.id]}>{getShortName(a)}</span>
+                  <span className="text-xs text-gray-500">{uniques[a.id].join(", ")}</span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+
 function AuditionForm(props) {
   var initial = props.initial;
   var onSave = props.onSave;
   var onCancel = props.onCancel;
   var allAuditions = props.allAuditions || [];
-  var [f, setF] = useState(initial || {id: gid(), orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", notes:"", excerpts:[]});
+  var auditionType = props.auditionType || "orchestral";
+  var defaultMilestones = auditionType === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL;
+  var defaults = auditionType === "dma"
+    ? {id: gid(), type: "dma", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", roundType:"live", notes:"", excerpts:[], milestones: defaultMilestones}
+    : {id: gid(), type: "orchestral", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", notes:"", excerpts:[], milestones: defaultMilestones};
+  var [f, setF] = useState(initial || defaults);
   var [autoShort, setAutoShort] = useState(!initial || !initial.shortName);
+  var [showMilestones, setShowMilestones] = useState(false);
+  var [newMile, setNewMile] = useState({daysOut:"", label:""});
 
   function s(k, v) {
     setF(function(prev) {
@@ -624,15 +764,33 @@ function AuditionForm(props) {
     setF(function(prev) { return {...prev, shortName: v}; });
   }
 
+  function addMilestone() {
+    if (!newMile.daysOut || !newMile.label) return;
+    var updated = [...(f.milestones || []), {daysOut: parseInt(newMile.daysOut), label: newMile.label}];
+    updated.sort(function(a,b) { return b.daysOut - a.daysOut; });
+    s("milestones", updated);
+    setNewMile({daysOut:"", label:""});
+  }
+
+  function removeMilestone(idx) {
+    s("milestones", (f.milestones || []).filter(function(_,i) { return i !== idx; }));
+  }
+
+  var isDMA = auditionType === "dma" || f.type === "dma";
+
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4 shadow-sm">
-      <h3 className="font-semibold text-gray-800">{initial ? "Edit Audition" : "New Audition"}</h3>
+      <h3 className="font-semibold text-gray-800">{initial ? "Edit" : "New"} {isDMA ? "DMA Audition" : "Audition"}</h3>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Inp label="Orchestra" value={f.orchestra} onChange={function(e){s("orchestra",e.target.value)}} placeholder="Chicago Symphony Orchestra" />
-        <Inp label="Short Name" value={f.shortName} onChange={function(e){setShort(e.target.value)}} placeholder="CSO" />
+        <Inp label={isDMA ? "Program / School" : "Orchestra"} value={f.orchestra} onChange={function(e){s("orchestra",e.target.value)}} placeholder={isDMA ? "Juilliard DMA" : "Chicago Symphony Orchestra"} />
+        <Inp label="Short Name" value={f.shortName} onChange={function(e){setShort(e.target.value)}} placeholder={isDMA ? "Juilliard" : "CSO"} />
         <Inp label="Date" type="date" value={f.date} onChange={function(e){s("date",e.target.value)}} />
-        <Inp label="Location" value={f.location} onChange={function(e){s("location",e.target.value)}} placeholder="Symphony Center" />
-        <Inp label="Round" value={f.round} onChange={function(e){s("round",e.target.value)}} placeholder="Prelim / Semi / Final" />
+        <Inp label="Location" value={f.location} onChange={function(e){s("location",e.target.value)}} placeholder={isDMA ? "New York, NY" : "Symphony Center"} />
+        {isDMA ? (
+          <Sel label="Round Type" value={f.roundType || "live"} onChange={function(e){s("roundType",e.target.value)}} options={["Pre-screening","Live"]} />
+        ) : (
+          <Inp label="Round" value={f.round} onChange={function(e){s("round",e.target.value)}} placeholder="Prelim / Semi / Final" />
+        )}
         <Sel label="Status" value={f.status} onChange={function(e){s("status",e.target.value)}} options={STATUSES} />
       </div>
       <div>
@@ -640,8 +798,32 @@ function AuditionForm(props) {
         <textarea className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" rows={2} value={f.notes} onChange={function(e){s("notes",e.target.value)}} placeholder="Feedback, thoughts..." />
       </div>
       <div>
-        <label className="text-xs font-medium text-gray-600 block mb-2">Rep List</label>
-        <ExcerptInput excerpts={f.excerpts} onChange={function(ex){s("excerpts",ex)}} allAuditions={allAuditions} currentAuditionId={f.id} />
+        <label className="text-xs font-medium text-gray-600 block mb-2">{isDMA ? "Repertoire" : "Rep List"}</label>
+        <ExcerptInput excerpts={f.excerpts} onChange={function(ex){s("excerpts",ex)}} allAuditions={allAuditions} currentAuditionId={f.id} isDMA={isDMA} />
+      </div>
+      <div>
+        <button onClick={function(){setShowMilestones(!showMilestones)}} className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-indigo-600 transition-colors">
+          <span>🎯 Milestones ({(f.milestones || []).length})</span>
+          <span className={"text-gray-400 transition-transform text-xs " + (showMilestones ? "rotate-180" : "")}>▼</span>
+        </button>
+        {showMilestones && (
+          <div className="mt-2 space-y-2">
+            {(f.milestones || []).map(function(m, i) {
+              return (
+                <div key={i} className="flex items-center gap-2 text-sm bg-gray-50 rounded-lg px-3 py-2">
+                  <span className="font-medium text-indigo-600 w-12 shrink-0">{m.daysOut}d</span>
+                  <span className="flex-1">{m.label}</span>
+                  <button onClick={function(){removeMilestone(i)}} className="text-gray-300 hover:text-red-500">&times;</button>
+                </div>
+              );
+            })}
+            <div className="flex gap-2 flex-wrap items-end">
+              <Inp label="Days before" type="number" value={newMile.daysOut} onChange={function(e){setNewMile({...newMile, daysOut: e.target.value})}} placeholder="14" style={{width:80}} />
+              <Inp label="Description" value={newMile.label} onChange={function(e){setNewMile({...newMile, label: e.target.value})}} placeholder="Run-through for a friend" />
+              <Btn onClick={addMilestone} disabled={!newMile.daysOut || !newMile.label}>Add</Btn>
+            </div>
+          </div>
+        )}
       </div>
       <div className="flex gap-2 justify-end">
         <Btn variant="secondary" onClick={onCancel}>Cancel</Btn>
@@ -664,7 +846,8 @@ function RunThroughPanel(props) {
   var upcoming = [];
   active.forEach(function(a) {
     var days = daysUntil(a.date);
-    milestones.forEach(function(m) {
+    var aMiles = a.milestones && a.milestones.length > 0 ? a.milestones : (a.type === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL);
+    aMiles.forEach(function(m) {
       if (days <= m.daysOut && days > 0) {
         upcoming.push({...m, orchestra: getShortName(a), daysLeft: days});
       }
@@ -700,13 +883,12 @@ function MilestonesTab(props) {
     return ["Preparing"].indexOf(a.status) >= 0 && a.date;
   });
 
-  var milestones = settings.runThroughMilestones || DEFAULT_SETTINGS.runThroughMilestones;
-
   var allMilestones = useMemo(function() {
     var result = [];
     active.forEach(function(a) {
       var days = daysUntil(a.date);
-      milestones.forEach(function(m) {
+      var miles = a.milestones || (a.type === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL);
+      miles.forEach(function(m) {
         var mKey = a.id + "::" + m.label;
         var targetDate = new Date(a.date + "T12:00:00");
         targetDate.setDate(targetDate.getDate() - m.daysOut);
@@ -723,12 +905,13 @@ function MilestonesTab(props) {
           daysUntilMilestone: daysUntil(localDateStr(targetDate)),
           completed: !!(milestoneComplete && milestoneComplete[mKey]),
           note: (milestoneNotes && milestoneNotes[mKey]) || "",
+          type: a.type || "orchestral",
         });
       });
     });
     result.sort(function(a, b) { return a.daysUntilMilestone - b.daysUntilMilestone; });
     return result;
-  }, [active, milestones, milestoneNotes, milestoneComplete]);
+  }, [active, milestoneNotes, milestoneComplete]);
 
   var overdue = allMilestones.filter(function(m) { return m.daysUntilMilestone < 0 && !m.completed; });
   var thisWeek = allMilestones.filter(function(m) { return m.daysUntilMilestone >= 0 && m.daysUntilMilestone <= 7 && !m.completed; });
@@ -3175,7 +3358,8 @@ export default function App(props) {
     var mc = (data.settings || {}).milestoneComplete || {};
     var urgent = [];
     active.forEach(function(a) {
-      miles.forEach(function(m) {
+      var aMiles = a.milestones && a.milestones.length > 0 ? a.milestones : (a.type === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL);
+      aMiles.forEach(function(m) {
         var mKey = a.id + "::" + m.label;
         if (mc[mKey]) return;
         var targetDate = new Date(a.date + "T12:00:00");
@@ -3252,7 +3436,7 @@ export default function App(props) {
       )}
 
       <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
-        {[["auditions","Auditions"],["planner","Prep Planner"],["practice","Practice"],["milestones","Milestones"],["reflections","Reflections"],["friends","Friends"],["profile","Profile"],["settings","Settings"]].map(function(item) {
+        {[["auditions","Orchestral"],["dma","DMA"],["planner","Prep Planner"],["practice","Practice"],["milestones","Milestones"],["reflections","Reflections"],["friends","Friends"],["profile","Profile"],["settings","Settings"]].map(function(item) {
           return (
             <TabBtn key={item[0]} label={item[1]} active={tab === item[0]} onClick={function(){setTab(item[0])}} alert={(item[0] === "planner" || item[0] === "milestones") && hasActiveMilestones} />
           );
@@ -3267,15 +3451,17 @@ export default function App(props) {
               onSave={saveAudition}
               onCancel={function(){setEditing(null)}}
               allAuditions={data.auditions}
+              auditionType="orchestral"
             />
           ) : (
-            <Btn onClick={function(){setEditing("new")}}>+ New Audition</Btn>
+            <Btn onClick={function(){setEditing("new")}}>+ New Orchestral Audition</Btn>
           )}
-          {sorted.length === 0 && !editing && (<p className="text-sm text-gray-400 text-center py-8">No auditions yet — add one to get started.</p>)}
+          <OverlapMap auditions={sorted.filter(function(a) { return !a.type || a.type === "orchestral"; })} isDMA={false} />
           {(function() {
+            var orchestralSorted = sorted.filter(function(a) { return !a.type || a.type === "orchestral"; });
             var ACTIVE_STATUSES = ["Preparing"];
-            var activeSorted = sorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) >= 0; });
-            var pastSorted = sorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) < 0; });
+            var activeSorted = orchestralSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) >= 0; });
+            var pastSorted = orchestralSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) < 0; });
 
             function renderCard(a) {
               var d = daysUntil(a.date);
@@ -3305,6 +3491,8 @@ export default function App(props) {
               );
             }
 
+            if (orchestralSorted.length === 0 && !editing) return (<p className="text-sm text-gray-400 text-center py-8">No orchestral auditions yet — add one to get started.</p>);
+
             return (
               <>
                 {activeSorted.map(renderCard)}
@@ -3319,6 +3507,80 @@ export default function App(props) {
                     {showPast && (
                       <div className="space-y-4 mt-4 opacity-75">
                         {pastSorted.map(renderCard)}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+      {tab === "dma" && (
+        <div className="space-y-4">
+          {editing ? (
+            <AuditionForm
+              initial={editing === "new" ? null : data.auditions.find(function(a){return a.id === editing})}
+              onSave={saveAudition}
+              onCancel={function(){setEditing(null)}}
+              allAuditions={data.auditions}
+              auditionType="dma"
+            />
+          ) : (
+            <Btn onClick={function(){setEditing("new")}}>+ New DMA Audition</Btn>
+          )}
+          <OverlapMap auditions={sorted.filter(function(a) { return a.type === "dma"; })} isDMA={true} />
+          {(function() {
+            var dmaSorted = sorted.filter(function(a) { return a.type === "dma"; });
+            var ACTIVE_STATUSES = ["Preparing"];
+            var activeSorted = dmaSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) >= 0; });
+            var pastSorted = dmaSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) < 0; });
+
+            function renderDMACard(a) {
+              var d = daysUntil(a.date);
+              return (
+                <div key={a.id} className="bg-white border border-gray-200 rounded-xl p-4 space-y-2 shadow-sm">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-semibold text-gray-900">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>
+                      <p className="text-sm text-gray-500">{fmtDate(a.date)}{a.location ? " · " + a.location : ""}{a.roundType ? " · " + a.roundType : ""}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge status={a.status} />
+                      {a.date && d > 0 && d < 999 && (<span className={"text-xs " + (d <= 7 ? "text-red-600 font-bold" : "text-gray-400")}>{d}d</span>)}
+                    </div>
+                  </div>
+                  {a.excerpts && a.excerpts.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {a.excerpts.map(function(e) { return (<span key={e.id} className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full">{excLabel(e)}</span>); })}
+                    </div>
+                  )}
+                  {a.notes && (<p className="text-sm text-gray-500 italic">{a.notes}</p>)}
+                  <div className="flex gap-2 pt-1">
+                    <Btn variant="ghost" className="text-xs" onClick={function(){setEditing(a.id)}}>Edit</Btn>
+                    <Btn variant="danger" className="text-xs" onClick={function(){deleteAudition(a.id)}}>Delete</Btn>
+                  </div>
+                </div>
+              );
+            }
+
+            if (dmaSorted.length === 0 && !editing) return (<p className="text-sm text-gray-400 text-center py-8">No DMA auditions yet — add one to get started.</p>);
+
+            return (
+              <>
+                {activeSorted.map(renderDMACard)}
+                {pastSorted.length > 0 && (
+                  <div className="pt-2">
+                    <button onClick={function(){setShowPast(!showPast)}} className="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-600 transition-colors w-full">
+                      <div className="flex-1 border-t border-gray-200" />
+                      <span className="shrink-0">{showPast ? "Hide" : "Show"} past auditions ({pastSorted.length})</span>
+                      <span className={"transition-transform " + (showPast ? "rotate-180" : "")}>▼</span>
+                      <div className="flex-1 border-t border-gray-200" />
+                    </button>
+                    {showPast && (
+                      <div className="space-y-4 mt-4 opacity-75">
+                        {pastSorted.map(renderDMACard)}
                       </div>
                     )}
                   </div>
