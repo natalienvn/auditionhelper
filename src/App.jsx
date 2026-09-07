@@ -441,6 +441,7 @@ function ExcerptChip(props) {
   var e = props.excerpt;
   var onDelete = props.onDelete;
   var onUpdate = props.onUpdate;
+  var showMeasuresOnly = props.showMeasuresOnly || false;
   var [editing, setEditing] = useState(false);
   var [draft, setDraft] = useState(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""});
 
@@ -455,15 +456,23 @@ function ExcerptChip(props) {
     setEditing(false);
   }
 
+  var displayLabel = showMeasuresOnly
+    ? (e.measures ? "mm. " + e.measures : "(full)")
+    : excLabel(e);
+
   if (editing) {
     return (
       <div className="inline-flex items-center gap-1 bg-white border border-indigo-300 text-sm px-2 py-1 rounded-lg shadow-sm">
         {e.structured ? (
-          <>
-            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-36 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.piece} onChange={function(ev){setDraft({...draft, piece: ev.target.value})}} placeholder="Piece" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
-            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-12 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.movement} onChange={function(ev){setDraft({...draft, movement: ev.target.value})}} placeholder="Mvt" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} />
-            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-16 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.measures} onChange={function(ev){setDraft({...draft, measures: ev.target.value})}} placeholder="mm." onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} />
-          </>
+          showMeasuresOnly ? (
+            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-24 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.measures} onChange={function(ev){setDraft({...draft, measures: ev.target.value})}} placeholder="mm." onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
+          ) : (
+            <>
+              <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-36 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.piece} onChange={function(ev){setDraft({...draft, piece: ev.target.value})}} placeholder="Piece" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
+              <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-12 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.movement} onChange={function(ev){setDraft({...draft, movement: ev.target.value})}} placeholder="Mvt" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} />
+              <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-16 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.measures} onChange={function(ev){setDraft({...draft, measures: ev.target.value})}} placeholder="mm." onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} />
+            </>
+          )
         ) : (
           <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-48 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.freeText} onChange={function(ev){setDraft({...draft, freeText: ev.target.value})}} onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
         )}
@@ -475,7 +484,7 @@ function ExcerptChip(props) {
 
   return (
     <span className="inline-flex items-center gap-1 bg-gray-100 text-sm px-3 py-1 rounded-full group">
-      <button onClick={function(){setEditing(true); setDraft(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""})}} className="hover:text-indigo-600 transition-colors" title="Edit">{excLabel(e)}</button>
+      <button onClick={function(){setEditing(true); setDraft(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""})}} className="hover:text-indigo-600 transition-colors" title="Click to edit">{displayLabel}</button>
       <button onClick={onDelete} className="text-gray-400 hover:text-red-500 ml-1">&times;</button>
     </span>
   );
@@ -487,7 +496,34 @@ function ExcerptInput(props) {
   var allAuditions = props.allAuditions || [];
   var currentAuditionId = props.currentAuditionId || "";
   var isDMA = props.isDMA || false;
-  var [mode, setMode] = useState(isDMA ? "structured" : "free");
+  var [mode, setMode] = useState("structured");
+  var [draft, setDraft] = useState({freeText:"", piece:"", movement:"", measures:""});
+  var [uploading, setUploading] = useState(false);
+  var [err, setErr] = useState("");
+  var [matchSuggestions, setMatchSuggestions] = useState([]);
+  var [addingPassageTo, setAddingPassageTo] = useState(null); // piece+movement key
+  var [passageDraft, setPassageDraft] = useState("");
+
+  // Group excerpts by piece+movement for display
+  var grouped = useMemo(function() {
+    var map = {};
+    var order = [];
+    excerpts.forEach(function(e) {
+      if (!e.structured) {
+        // Free text entries get their own group
+        map[e.id] = {key: e.id, piece: "", movement: "", isFree: true, entries: [e]};
+        order.push(e.id);
+        return;
+      }
+      var gKey = (e.piece + "|||" + (e.movement || "")).toLowerCase().trim();
+      if (!map[gKey]) {
+        map[gKey] = {key: gKey, piece: e.piece, movement: e.movement || "", isFree: false, entries: []};
+        order.push(gKey);
+      }
+      map[gKey].entries.push(e);
+    });
+    return order.map(function(k) { return map[k]; });
+  }, [excerpts]);
   var [draft, setDraft] = useState({freeText:"", piece:"", movement:"", measures:""});
   var [uploading, setUploading] = useState(false);
   var [err, setErr] = useState("");
@@ -547,7 +583,16 @@ function ExcerptInput(props) {
     var newList = [...excerpts, entry];
     onChange(newList);
     checkForMatches([entry]);
-    setDraft({freeText:"", piece:"", movement:"", measures:""});
+    // Keep piece and movement for quick adding of another passage from same piece
+    setDraft({freeText:"", piece: draft.piece, movement: draft.movement, measures:""});
+  }
+
+  function addPassage(group) {
+    if (!passageDraft.trim()) return;
+    var entry = {structured: true, piece: group.piece, movement: group.movement, measures: passageDraft.trim(), id: gid()};
+    onChange([...excerpts, entry]);
+    setPassageDraft("");
+    setAddingPassageTo(null);
   }
 
   async function handlePDF(e) {
@@ -642,14 +687,43 @@ function ExcerptInput(props) {
       )}
       {excerpts.length > 0 && (
         <div>
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex items-center justify-between mb-2">
             <span className="text-xs text-gray-500">{excerpts.length} {isDMA ? "piece" : "excerpt"}{excerpts.length !== 1 ? "s" : ""}</span>
             {excerpts.length > 3 && <button onClick={function(){onChange([])}} className="text-xs text-red-400 hover:text-red-600">Clear all</button>}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {excerpts.map(function(e) {
+          <div className="space-y-2">
+            {grouped.map(function(g) {
+              if (g.isFree) {
+                var e = g.entries[0];
+                return (
+                  <ExcerptChip key={e.id} excerpt={e} onDelete={function(){onChange(excerpts.filter(function(x){return x.id !== e.id}))}} onUpdate={function(updated){onChange(excerpts.map(function(x){return x.id === e.id ? updated : x}))}} />
+                );
+              }
               return (
-                <ExcerptChip key={e.id} excerpt={e} onDelete={function(){onChange(excerpts.filter(function(x){return x.id !== e.id}))}} onUpdate={function(updated){onChange(excerpts.map(function(x){return x.id === e.id ? updated : x}))}} />
+                <div key={g.key} className="bg-gray-50 rounded-lg px-3 py-2 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-gray-800">
+                      {g.piece}{g.movement ? " — " + g.movement : ""}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button onClick={function(){setAddingPassageTo(addingPassageTo === g.key ? null : g.key)}} className="text-xs text-indigo-500 hover:text-indigo-700" title="Add another passage">+ passage</button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {g.entries.map(function(e) {
+                      return (
+                        <ExcerptChip key={e.id} excerpt={e} onDelete={function(){onChange(excerpts.filter(function(x){return x.id !== e.id}))}} onUpdate={function(updated){onChange(excerpts.map(function(x){return x.id === e.id ? updated : x}))}} showMeasuresOnly={g.entries.length > 1} />
+                      );
+                    })}
+                  </div>
+                  {addingPassageTo === g.key && (
+                    <div className="flex gap-2 items-center mt-1">
+                      <input className="border border-gray-300 rounded-lg px-2 py-1 text-xs flex-1 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={passageDraft} onChange={function(ev){setPassageDraft(ev.target.value)}} placeholder={isDMA ? "Which movement or section?" : "mm. 396-end"} onKeyDown={function(ev){if(ev.key==="Enter") addPassage(g); if(ev.key==="Escape") setAddingPassageTo(null)}} autoFocus />
+                      <button onClick={function(){addPassage(g)}} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Add</button>
+                      <button onClick={function(){setAddingPassageTo(null); setPassageDraft("")}} className="text-xs text-gray-400 hover:text-gray-600">✕</button>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -786,8 +860,6 @@ function AuditionForm(props) {
     : {id: gid(), type: "orchestral", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", notes:"", excerpts:[], milestones: []};
   var [f, setF] = useState(initial || defaults);
   var [autoShort, setAutoShort] = useState(!initial || !initial.shortName);
-  var [showMilestones, setShowMilestones] = useState(false);
-  var [newMile, setNewMile] = useState({daysOut:"", label:""});
 
   function s(k, v) {
     setF(function(prev) {
@@ -846,30 +918,6 @@ function AuditionForm(props) {
         <label className="text-xs font-medium text-gray-600 block mb-2">{isDMA ? "Repertoire" : "Rep List"}</label>
         <ExcerptInput excerpts={f.excerpts} onChange={function(ex){s("excerpts",ex)}} allAuditions={allAuditions} currentAuditionId={f.id} isDMA={isDMA} />
       </div>
-      <div>
-        <button onClick={function(){setShowMilestones(!showMilestones)}} className="flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-indigo-600 transition-colors">
-          <span>🎯 Milestones ({(f.milestones || []).length})</span>
-          <span className={"text-gray-400 transition-transform text-xs " + (showMilestones ? "rotate-180" : "")}>▼</span>
-        </button>
-        {showMilestones && (
-          <div className="mt-2 space-y-2">
-            {(f.milestones || []).map(function(m, i) {
-              return (
-                <div key={i} className="flex items-center gap-2 text-sm bg-gray-50 rounded-lg px-3 py-2">
-                  <span className="font-medium text-indigo-600 w-12 shrink-0">{m.daysOut}d</span>
-                  <span className="flex-1">{m.label}</span>
-                  <button onClick={function(){removeMilestone(i)}} className="text-gray-300 hover:text-red-500">&times;</button>
-                </div>
-              );
-            })}
-            <div className="flex gap-2 flex-wrap items-end">
-              <Inp label="Days before" type="number" value={newMile.daysOut} onChange={function(e){setNewMile({...newMile, daysOut: e.target.value})}} placeholder="14" style={{width:80}} />
-              <Inp label="Description" value={newMile.label} onChange={function(e){setNewMile({...newMile, label: e.target.value})}} placeholder="Run-through for a friend" />
-              <Btn onClick={addMilestone} disabled={!newMile.daysOut || !newMile.label}>Add</Btn>
-            </div>
-          </div>
-        )}
-      </div>
       <div className="flex gap-2 justify-end">
         <Btn variant="secondary" onClick={onCancel}>Cancel</Btn>
         <Btn onClick={function(){onSave(f)}} disabled={!f.orchestra.trim()}>Save</Btn>
@@ -916,153 +964,140 @@ function RunThroughPanel(props) {
 
 function MilestonesTab(props) {
   var auditions = props.auditions;
-  var settings = props.settings;
-  var milestoneNotes = props.milestoneNotes;
-  var milestoneComplete = props.milestoneComplete;
-  var onSaveNote = props.onSaveNote;
-  var onToggleComplete = props.onToggleComplete;
-  var onRenameLabel = props.onRenameLabel;
+  var milestones = props.milestones || [];
+  var onSaveMilestones = props.onSaveMilestones;
   var [showCompleted, setShowCompleted] = useState(false);
+  var [adding, setAdding] = useState(false);
+  var [draft, setDraft] = useState({label:"", date:"", auditionIds:[], note:""});
+  var [editingId, setEditingId] = useState(null);
 
-  var active = auditions.filter(function(a) {
-    return ["Preparing"].indexOf(a.status) >= 0 && a.date;
+  var activeAuditions = auditions.filter(function(a) { return a.status === "Preparing"; });
+
+  function addMilestone() {
+    if (!draft.label.trim() || !draft.date) return;
+    var newM = {id: gid(), label: draft.label.trim(), date: draft.date, auditionIds: draft.auditionIds, completed: false, note: draft.note || ""};
+    onSaveMilestones([...milestones, newM]);
+    setDraft({label:"", date:"", auditionIds:[], note:""});
+    setAdding(false);
+  }
+
+  function toggleComplete(id) {
+    onSaveMilestones(milestones.map(function(m) { return m.id === id ? {...m, completed: !m.completed} : m; }));
+  }
+
+  function deleteMilestone(id) {
+    onSaveMilestones(milestones.filter(function(m) { return m.id !== id; }));
+  }
+
+  function saveEdit(id, fields) {
+    onSaveMilestones(milestones.map(function(m) { return m.id === id ? {...m, ...fields} : m; }));
+    setEditingId(null);
+  }
+
+  function toggleAuditionTag(audId) {
+    var current = draft.auditionIds;
+    if (current.indexOf(audId) >= 0) {
+      setDraft({...draft, auditionIds: current.filter(function(x){return x !== audId})});
+    } else {
+      setDraft({...draft, auditionIds: [...current, audId]});
+    }
+  }
+
+  var sorted = milestones.slice().sort(function(a, b) {
+    if (a.completed !== b.completed) return a.completed ? 1 : -1;
+    return new Date(a.date) - new Date(b.date);
   });
 
-  var allMilestones = useMemo(function() {
-    var result = [];
-    active.forEach(function(a) {
-      var days = daysUntil(a.date);
-      var miles = a.milestones || [];
-      miles.forEach(function(m) {
-        var mKey = a.id + "::" + m.label;
-        var targetDate = new Date(a.date + "T12:00:00");
-        targetDate.setDate(targetDate.getDate() - m.daysOut);
-        result.push({
-          key: mKey,
-          auditionId: a.id,
-          orchestra: a.orchestra,
-          shortName: getShortName(a),
-          auditionDate: a.date,
-          daysToAudition: days,
-          label: m.label,
-          daysOut: m.daysOut,
-          targetDate: localDateStr(targetDate),
-          daysUntilMilestone: daysUntil(localDateStr(targetDate)),
-          completed: !!(milestoneComplete && milestoneComplete[mKey]),
-          note: (milestoneNotes && milestoneNotes[mKey]) || "",
-          type: a.type || "orchestral",
-        });
-      });
-    });
-    result.sort(function(a, b) { return a.daysUntilMilestone - b.daysUntilMilestone; });
-    return result;
-  }, [active, milestoneNotes, milestoneComplete]);
+  var active = sorted.filter(function(m) { return !m.completed; });
+  var done = sorted.filter(function(m) { return m.completed; });
 
-  var overdue = allMilestones.filter(function(m) { return m.daysUntilMilestone < 0 && !m.completed; });
-  var thisWeek = allMilestones.filter(function(m) { return m.daysUntilMilestone >= 0 && m.daysUntilMilestone <= 7 && !m.completed; });
-  var later = allMilestones.filter(function(m) { return m.daysUntilMilestone > 7 && !m.completed; });
-  var done = allMilestones.filter(function(m) { return m.completed; });
+  var overdue = active.filter(function(m) { return daysUntil(m.date) < 0; });
+  var thisWeek = active.filter(function(m) { var d = daysUntil(m.date); return d >= 0 && d <= 7; });
+  var later = active.filter(function(m) { return daysUntil(m.date) > 7; });
 
   function MilestoneCard(cardProps) {
     var m = cardProps.m;
     var [noteOpen, setNoteOpen] = useState(false);
-    var [draft, setDraft] = useState(m.note);
-    var [editing, setEditing] = useState(false);
-    var [editingLabel, setEditingLabel] = useState(false);
-    var [labelDraft, setLabelDraft] = useState(m.label);
+    var [noteDraft, setNoteDraft] = useState(m.note || "");
+    var [editMode, setEditMode] = useState(false);
+    var [eDraft, setEDraft] = useState({label: m.label, date: m.date, auditionIds: m.auditionIds || []});
 
-    function saveNote() {
-      onSaveNote(m.key, draft);
-      setEditing(false);
+    function saveEdits() {
+      saveEdit(m.id, {label: eDraft.label.trim(), date: eDraft.date, auditionIds: eDraft.auditionIds});
+      setEditMode(false);
     }
 
-    function saveLabel() {
-      if (labelDraft.trim() && labelDraft.trim() !== m.label) {
-        onRenameLabel(m.auditionId, m.label, labelDraft.trim(), m.key, m.note, m.completed);
+    function toggleEditAud(audId) {
+      var c = eDraft.auditionIds;
+      if (c.indexOf(audId) >= 0) {
+        setEDraft({...eDraft, auditionIds: c.filter(function(x){return x !== audId})});
+      } else {
+        setEDraft({...eDraft, auditionIds: [...c, audId]});
       }
-      setEditingLabel(false);
+    }
+
+    var d = daysUntil(m.date);
+    var urgency = m.completed ? "border-l-gray-300" : d < 0 ? "border-l-red-500" : d <= 3 ? "border-l-amber-400" : d <= 7 ? "border-l-yellow-400" : "border-l-indigo-400";
+
+    var taggedAuds = (m.auditionIds || []).map(function(aid) {
+      return auditions.find(function(a) { return a.id === aid; });
+    }).filter(Boolean);
+
+    if (editMode) {
+      return (
+        <div className="bg-white border border-indigo-200 border-l-4 border-l-indigo-400 rounded-lg p-3 space-y-3">
+          <Inp label="Description" value={eDraft.label} onChange={function(e){setEDraft({...eDraft, label: e.target.value})}} />
+          <Inp label="Date" type="date" value={eDraft.date} onChange={function(e){setEDraft({...eDraft, date: e.target.value})}} />
+          <div>
+            <label className="text-xs font-medium text-gray-600 block mb-1">Tag auditions</label>
+            <div className="flex flex-wrap gap-1.5">
+              {auditions.filter(function(a){return a.status === "Preparing"}).map(function(a) {
+                var selected = eDraft.auditionIds.indexOf(a.id) >= 0;
+                return (
+                  <button key={a.id} onClick={function(){toggleEditAud(a.id)}} className={"text-xs px-2 py-1 rounded-full border transition-colors " + (selected ? (a.type === "dma" ? "bg-purple-100 text-purple-700 border-purple-300" : "bg-indigo-100 text-indigo-700 border-indigo-300") : "bg-gray-50 text-gray-400 border-gray-200")}>
+                    {getShortName(a)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <button onClick={function(){setEditMode(false)}} className="text-xs text-gray-400 hover:text-gray-600 px-2 py-1">Cancel</button>
+            <Btn onClick={saveEdits}>Save</Btn>
+          </div>
+        </div>
+      );
     }
 
     return (
-      <div className={"bg-white border border-gray-200 border-l-4 border-l-indigo-400 rounded-lg p-3 space-y-2" + (m.completed ? " opacity-60" : "")}>
+      <div className={"bg-white border border-gray-200 border-l-4 rounded-lg p-3 space-y-2 " + urgency + (m.completed ? " opacity-60" : "")}>
         <div className="flex items-start justify-between gap-2">
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <span>🎯</span>
-              {editingLabel ? (
-                <div className="flex items-center gap-2 flex-1">
-                  <input
-                    className="text-sm font-medium text-gray-900 border border-gray-300 rounded-lg px-2 py-1 flex-1 focus:outline-none focus:ring-2 focus:ring-indigo-300"
-                    value={labelDraft}
-                    onChange={function(e){setLabelDraft(e.target.value)}}
-                    onKeyDown={function(e){if(e.key==="Enter") saveLabel(); if(e.key==="Escape") setEditingLabel(false)}}
-                    autoFocus
-                  />
-                  <button onClick={saveLabel} className="text-xs bg-indigo-600 text-white px-2 py-1 rounded-lg hover:bg-indigo-700">Save</button>
-                  <button onClick={function(){setEditingLabel(false); setLabelDraft(m.label)}} className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
-                </div>
-              ) : (
-                <span className={"text-sm font-medium " + (m.completed ? "line-through text-gray-400" : "text-gray-900")}>
-                  {m.label}
-                  <button onClick={function(){setEditingLabel(true); setLabelDraft(m.label)}} className="text-gray-300 hover:text-indigo-500 ml-2 text-xs" title="Rename">✎</button>
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 mt-1">
-              <span className="text-xs text-indigo-600 font-medium">{m.shortName}</span>
-              <span className="text-xs text-gray-400">·</span>
-              <span className="text-xs text-gray-400">Audition {fmtDate(m.auditionDate)}</span>
-              <span className="text-xs text-gray-400">·</span>
-              <span className={"text-xs font-medium " + (m.daysUntilMilestone < 0 ? "text-red-500" : m.daysUntilMilestone <= 3 ? "text-amber-600" : "text-gray-500")}>
-                {m.daysUntilMilestone < 0 ? Math.abs(m.daysUntilMilestone) + "d overdue" : m.daysUntilMilestone === 0 ? "Today" : "in " + m.daysUntilMilestone + "d"}
-              </span>
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <input type="checkbox" checked={m.completed} onChange={function(){toggleComplete(m.id)}} className="rounded border-gray-300 text-indigo-600 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <span className={"text-sm font-medium " + (m.completed ? "line-through text-gray-400" : "text-gray-900")}>{m.label}</span>
+              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                <span className={"text-xs " + (d < 0 && !m.completed ? "text-red-600 font-bold" : d <= 3 && !m.completed ? "text-amber-600 font-medium" : "text-gray-400")}>{fmtDate(m.date)}{!m.completed && d !== Infinity ? (d < 0 ? " (overdue)" : d === 0 ? " (today)" : d === 1 ? " (tomorrow)" : " (" + d + "d)") : ""}</span>
+                {taggedAuds.map(function(a) {
+                  return (
+                    <span key={a.id} className={"text-xs px-1.5 py-0.5 rounded-full " + (a.type === "dma" ? "bg-purple-50 text-purple-600" : "bg-indigo-50 text-indigo-600")}>{getShortName(a)}</span>
+                  );
+                })}
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={function(){onToggleComplete(m.key, !m.completed)}}
-              className={"w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors " + (m.completed ? "bg-green-500 border-green-500 text-white" : "border-gray-300 hover:border-green-400")}
-              title={m.completed ? "Mark incomplete" : "Mark complete"}
-            >
-              {m.completed && <span style={{fontSize: 12}}>✓</span>}
-            </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button onClick={function(){setEditMode(true); setEDraft({label: m.label, date: m.date, auditionIds: m.auditionIds || []})}} className="text-gray-300 hover:text-indigo-500 text-xs" title="Edit">✎</button>
+            <button onClick={function(){setNoteOpen(!noteOpen)}} className={"text-xs " + (m.note ? "text-amber-500" : "text-gray-300 hover:text-gray-500")} title="Notes">{m.note ? "📝" : "＋"}</button>
+            <button onClick={function(){deleteMilestone(m.id)}} className="text-gray-300 hover:text-red-500 text-xs" title="Delete">✕</button>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {m.note && !editing ? (
-            <button onClick={function(){setNoteOpen(!noteOpen)}} className="text-xs text-indigo-500 hover:text-indigo-700 font-medium flex items-center gap-1">
-              📝 {noteOpen ? "hide notes" : "view notes"}
-            </button>
-          ) : null}
-          {!m.note && !editing ? (
-            <button onClick={function(){setEditing(true); setDraft("")}} className="text-xs text-gray-400 hover:text-indigo-500 flex items-center gap-1">
-              📝 add notes
-            </button>
-          ) : null}
-          {m.note && !editing ? (
-            <button onClick={function(){setEditing(true); setDraft(m.note)}} className="text-xs text-gray-400 hover:text-indigo-500">
-              edit
-            </button>
-          ) : null}
-        </div>
-        {noteOpen && m.note && !editing && (
-          <div className="bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 whitespace-pre-wrap">
-            {m.note}
-          </div>
-        )}
-        {editing && (
-          <div className="space-y-2">
-            <textarea
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none leading-relaxed"
-              rows={3}
-              value={draft}
-              onChange={function(e){setDraft(e.target.value)}}
-              placeholder="How did it go? What did you learn? What to adjust for the real thing?"
-              autoFocus
-            />
+        {noteOpen && (
+          <div className="pl-6 space-y-2">
+            <textarea className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" rows={2} value={noteDraft} onChange={function(e){setNoteDraft(e.target.value)}} placeholder="Notes, reflections..." />
             <div className="flex gap-2 justify-end">
-              <button onClick={function(){setEditing(false)}} className="text-xs text-gray-400 hover:text-gray-600 px-2 py-1">Cancel</button>
-              <button onClick={saveNote} className="text-xs bg-indigo-600 text-white px-3 py-1 rounded-lg hover:bg-indigo-700">Save</button>
+              <button onClick={function(){setNoteOpen(false)}} className="text-xs text-gray-400 hover:text-gray-600">Cancel</button>
+              <button onClick={function(){saveEdit(m.id, {note: noteDraft}); setNoteOpen(false)}} className="text-xs bg-indigo-600 text-white px-3 py-1 rounded-lg hover:bg-indigo-700">Save Note</button>
             </div>
           </div>
         )}
@@ -1070,39 +1105,58 @@ function MilestonesTab(props) {
     );
   }
 
-  function MilestoneSection(secProps) {
-    if (!secProps.items.length) return null;
+  function Section(secProps) {
+    var title = secProps.title;
+    var color = secProps.color;
+    var items = secProps.items;
+    if (items.length === 0) return null;
     return (
       <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <h4 className={"text-sm font-semibold " + secProps.color}>{secProps.title}</h4>
-          <span className="text-xs text-gray-400">{secProps.items.length}</span>
-        </div>
-        {secProps.items.map(function(m) { return <MilestoneCard key={m.key} m={m} />; })}
+        <h4 className={"text-sm font-semibold " + color}>{title}</h4>
+        {items.map(function(m) { return <MilestoneCard key={m.id} m={m} />; })}
       </div>
     );
   }
 
-  if (!active.length) return (<p className="text-sm text-gray-400 text-center py-8">No active auditions with dates set.</p>);
-  if (allMilestones.length === 0) return (<p className="text-sm text-gray-400 text-center py-8">No milestones configured. Add them in Settings.</p>);
-
-  var totalCount = allMilestones.length;
-  var doneCount = done.length;
-
   return (
-    <div className="space-y-5">
-      <div className="bg-white border border-gray-200 rounded-xl p-4">
-        <div className="flex items-center justify-between mb-2">
-          <h4 className="text-sm font-semibold text-gray-800">🎯 Milestone Progress</h4>
-          <span className="text-xs text-gray-400">{doneCount}/{totalCount} complete</span>
-        </div>
-        <div className="w-full bg-gray-100 rounded-full h-2">
-          <div className="bg-green-500 h-2 rounded-full transition-all" style={{width: (totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0) + "%"}} />
-        </div>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold text-gray-900">🎯 Milestones</h2>
+        <Btn onClick={function(){setAdding(!adding)}}>{adding ? "Cancel" : "+ Add Milestone"}</Btn>
       </div>
-      <MilestoneSection title="🔴 Overdue" color="text-red-600" items={overdue} />
-      <MilestoneSection title="🟡 This Week" color="text-amber-600" items={thisWeek} />
-      <MilestoneSection title="🟢 Coming Up" color="text-gray-600" items={later} />
+      {adding && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-sm">
+          <Inp label="What" value={draft.label} onChange={function(e){setDraft({...draft, label: e.target.value})}} placeholder="Record pre-screening video" />
+          <Inp label="Date" type="date" value={draft.date} onChange={function(e){setDraft({...draft, date: e.target.value})}} />
+          <div>
+            <label className="text-xs font-medium text-gray-600 block mb-1">Tag auditions (optional)</label>
+            <div className="flex flex-wrap gap-1.5">
+              {activeAuditions.map(function(a) {
+                var selected = draft.auditionIds.indexOf(a.id) >= 0;
+                return (
+                  <button key={a.id} onClick={function(){toggleAuditionTag(a.id)}} className={"text-xs px-2 py-1 rounded-full border transition-colors " + (selected ? (a.type === "dma" ? "bg-purple-100 text-purple-700 border-purple-300" : "bg-indigo-100 text-indigo-700 border-indigo-300") : "bg-gray-50 text-gray-400 border-gray-200")}>
+                    {getShortName(a)}
+                  </button>
+                );
+              })}
+              {activeAuditions.length === 0 && <span className="text-xs text-gray-400">No active auditions to tag</span>}
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-medium text-gray-600 block mb-1">Notes (optional)</label>
+            <textarea className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" rows={2} value={draft.note} onChange={function(e){setDraft({...draft, note: e.target.value})}} placeholder="Details, reminders..." />
+          </div>
+          <div className="flex justify-end">
+            <Btn onClick={addMilestone} disabled={!draft.label.trim() || !draft.date}>Add Milestone</Btn>
+          </div>
+        </div>
+      )}
+      {milestones.length === 0 && !adding && (
+        <p className="text-sm text-gray-400 text-center py-8">No milestones yet — add one to start planning.</p>
+      )}
+      <Section title="🔴 Overdue" color="text-red-600" items={overdue} />
+      <Section title="🟡 This Week" color="text-amber-600" items={thisWeek} />
+      <Section title="🟢 Coming Up" color="text-gray-600" items={later} />
       {done.length > 0 && (
         <div className="pt-2">
           <button onClick={function(){setShowCompleted(!showCompleted)}} className="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-600 transition-colors w-full">
@@ -1113,7 +1167,7 @@ function MilestonesTab(props) {
           </button>
           {showCompleted && (
             <div className="space-y-2 mt-3">
-              {done.map(function(m) { return <MilestoneCard key={m.key} m={m} />; })}
+              {done.map(function(m) { return <MilestoneCard key={m.id} m={m} />; })}
             </div>
           )}
         </div>
@@ -3299,38 +3353,9 @@ export default function App(props) {
     logActivity(userId, "reflection", {orchestra: aud ? aud.orchestra : "", shortName: aud ? getShortName(aud) : ""});
   }
 
-  async function saveMilestoneNote(key, noteText) {
+  async function saveMilestonesList(milestones) {
     var s = data.settings || DEFAULT_SETTINGS;
-    var updated = {...s, milestoneNotes: {...(s.milestoneNotes || {}), [key]: noteText}};
-    await updateSettings(updated);
-  }
-
-  async function toggleMilestoneComplete(key, completed) {
-    var s = data.settings || DEFAULT_SETTINGS;
-    var updated = {...s, milestoneComplete: {...(s.milestoneComplete || {}), [key]: completed}};
-    await updateSettings(updated);
-    if (completed) {
-      var label = key.split("::")[1] || "milestone";
-      logActivity(userId, "milestone_complete", {label: label});
-    }
-  }
-
-  async function renameMilestoneLabel(auditionId, oldLabel, newLabel, oldKey, oldNote, oldCompleted) {
-    var s = data.settings || DEFAULT_SETTINGS;
-    // Update the milestone label in runThroughMilestones
-    var miles = (s.runThroughMilestones || DEFAULT_SETTINGS.runThroughMilestones).map(function(m) {
-      if (m.label === oldLabel) return {...m, label: newLabel};
-      return m;
-    });
-    // Migrate notes and completion from old key to new key
-    var newKey = auditionId + "::" + newLabel;
-    var mNotes = Object.assign({}, s.milestoneNotes || {});
-    var mComplete = Object.assign({}, s.milestoneComplete || {});
-    if (oldNote) { mNotes[newKey] = oldNote; }
-    delete mNotes[oldKey];
-    if (oldCompleted) { mComplete[newKey] = true; }
-    delete mComplete[oldKey];
-    var updated = {...s, runThroughMilestones: miles, milestoneNotes: mNotes, milestoneComplete: mComplete};
+    var updated = {...s, milestonesList: milestones};
     await updateSettings(updated);
   }
 
@@ -3398,26 +3423,22 @@ export default function App(props) {
 
   var urgentMilestones = useMemo(function() {
     if (loading) return [];
-    var active = data.auditions.filter(function(a){return ["Preparing"].indexOf(a.status) >= 0 && a.date});
-    var miles = settings.runThroughMilestones || DEFAULT_SETTINGS.runThroughMilestones;
-    var mc = (data.settings || {}).milestoneComplete || {};
+    var mList = (data.settings || {}).milestonesList || [];
     var urgent = [];
-    active.forEach(function(a) {
-      var aMiles = a.milestones || [];
-      aMiles.forEach(function(m) {
-        var mKey = a.id + "::" + m.label;
-        if (mc[mKey]) return;
-        var targetDate = new Date(a.date + "T12:00:00");
-        targetDate.setDate(targetDate.getDate() - m.daysOut);
-        var daysLeft = daysUntil(localDateStr(targetDate));
-        if (daysLeft >= -1 && daysLeft <= 3) {
-          urgent.push({label: m.label, orchestra: getShortName(a), daysLeft: daysLeft});
-        }
-      });
+    mList.forEach(function(m) {
+      if (m.completed) return;
+      var d = daysUntil(m.date);
+      if (d >= -1 && d <= 3) {
+        var tagNames = (m.auditionIds || []).map(function(aid) {
+          var a = data.auditions.find(function(x){return x.id === aid});
+          return a ? getShortName(a) : "";
+        }).filter(Boolean).join(", ");
+        urgent.push({label: m.label, orchestra: tagNames, daysLeft: d});
+      }
     });
     urgent.sort(function(a, b) { return a.daysLeft - b.daysLeft; });
     return urgent;
-  }, [data.auditions, settings, data.settings, loading]);
+  }, [data.auditions, data.settings, loading]);
 
   if (loading) {
     return (<div className="max-w-3xl mx-auto p-4 text-center py-20"><p className="text-gray-400 text-sm">Loading your data...</p></div>);
@@ -3529,7 +3550,7 @@ export default function App(props) {
                   )}
                   {a.notes && (<p className="text-sm text-gray-500 italic">{a.notes}</p>)}
                   <div className="flex gap-2 pt-1">
-                    <Btn variant="ghost" className="text-xs" onClick={function(){setEditing(a.id)}}>Edit</Btn>
+                    <Btn variant="ghost" className="text-xs" onClick={function(){setEditing(a.id); window.scrollTo({top:0,behavior:"smooth"})}}>Edit</Btn>
                     <Btn variant="danger" className="text-xs" onClick={function(){deleteAudition(a.id)}}>Delete</Btn>
                   </div>
                 </div>
@@ -3603,7 +3624,7 @@ export default function App(props) {
                   )}
                   {a.notes && (<p className="text-sm text-gray-500 italic">{a.notes}</p>)}
                   <div className="flex gap-2 pt-1">
-                    <Btn variant="ghost" className="text-xs" onClick={function(){setEditing(a.id)}}>Edit</Btn>
+                    <Btn variant="ghost" className="text-xs" onClick={function(){setEditing(a.id); window.scrollTo({top:0,behavior:"smooth"})}}>Edit</Btn>
                     <Btn variant="danger" className="text-xs" onClick={function(){deleteAudition(a.id)}}>Delete</Btn>
                   </div>
                 </div>
@@ -3641,7 +3662,7 @@ export default function App(props) {
       )}
 
       {tab === "milestones" && (
-        <MilestonesTab auditions={data.auditions} settings={settings} milestoneNotes={(data.settings || {}).milestoneNotes || {}} milestoneComplete={(data.settings || {}).milestoneComplete || {}} onSaveNote={saveMilestoneNote} onToggleComplete={toggleMilestoneComplete} onRenameLabel={renameMilestoneLabel} />
+        <MilestonesTab auditions={data.auditions} milestones={(data.settings || {}).milestonesList || []} onSaveMilestones={saveMilestonesList} />
       )}
 
       {tab === "practice" && (
