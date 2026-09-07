@@ -442,6 +442,7 @@ function ExcerptChip(props) {
   var onDelete = props.onDelete;
   var onUpdate = props.onUpdate;
   var showMeasuresOnly = props.showMeasuresOnly || false;
+  var displayLabel = props.displayLabel || null;
   var [editing, setEditing] = useState(false);
   var [draft, setDraft] = useState(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""});
 
@@ -456,16 +457,19 @@ function ExcerptChip(props) {
     setEditing(false);
   }
 
-  var displayLabel = showMeasuresOnly
+  var label = displayLabel || (showMeasuresOnly
     ? (e.measures ? "mm. " + e.measures : "(full)")
-    : excLabel(e);
+    : excLabel(e));
 
   if (editing) {
     return (
       <div className="inline-flex items-center gap-1 bg-white border border-indigo-300 text-sm px-2 py-1 rounded-lg shadow-sm">
         {e.structured ? (
           showMeasuresOnly ? (
-            <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-24 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.measures} onChange={function(ev){setDraft({...draft, measures: ev.target.value})}} placeholder="mm." onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
+            <>
+              <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-16 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.movement} onChange={function(ev){setDraft({...draft, movement: ev.target.value})}} placeholder="Mvt" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
+              <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.measures} onChange={function(ev){setDraft({...draft, measures: ev.target.value})}} placeholder="mm." onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} />
+            </>
           ) : (
             <>
               <input className="border border-gray-200 rounded px-1.5 py-0.5 text-xs w-36 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={draft.piece} onChange={function(ev){setDraft({...draft, piece: ev.target.value})}} placeholder="Piece" onKeyDown={function(ev){if(ev.key==="Enter") save(); if(ev.key==="Escape") setEditing(false)}} autoFocus />
@@ -484,7 +488,7 @@ function ExcerptChip(props) {
 
   return (
     <span className="inline-flex items-center gap-1 bg-gray-100 text-sm px-3 py-1 rounded-full group">
-      <button onClick={function(){setEditing(true); setDraft(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""})}} className="hover:text-indigo-600 transition-colors" title="Click to edit">{displayLabel}</button>
+      <button onClick={function(){setEditing(true); setDraft(e.structured ? {piece: e.piece, movement: e.movement || "", measures: e.measures || ""} : {freeText: e.freeText || ""})}} className="hover:text-indigo-600 transition-colors" title="Click to edit">{label}</button>
       <button onClick={onDelete} className="text-gray-400 hover:text-red-500 ml-1">&times;</button>
     </span>
   );
@@ -501,23 +505,22 @@ function ExcerptInput(props) {
   var [uploading, setUploading] = useState(false);
   var [err, setErr] = useState("");
   var [matchSuggestions, setMatchSuggestions] = useState([]);
-  var [addingPassageTo, setAddingPassageTo] = useState(null); // piece+movement key
-  var [passageDraft, setPassageDraft] = useState("");
+  var [addingPassageTo, setAddingPassageTo] = useState(null);
+  var [passageDraft, setPassageDraft] = useState({movement:"", measures:""});
 
-  // Group excerpts by piece+movement for display
+  // Group excerpts by piece for display
   var grouped = useMemo(function() {
     var map = {};
     var order = [];
     excerpts.forEach(function(e) {
       if (!e.structured) {
-        // Free text entries get their own group
-        map[e.id] = {key: e.id, piece: "", movement: "", isFree: true, entries: [e]};
+        map[e.id] = {key: e.id, piece: "", isFree: true, entries: [e]};
         order.push(e.id);
         return;
       }
-      var gKey = (e.piece + "|||" + (e.movement || "")).toLowerCase().trim();
+      var gKey = e.piece.toLowerCase().trim();
       if (!map[gKey]) {
-        map[gKey] = {key: gKey, piece: e.piece, movement: e.movement || "", isFree: false, entries: []};
+        map[gKey] = {key: gKey, piece: e.piece, isFree: false, entries: []};
         order.push(gKey);
       }
       map[gKey].entries.push(e);
@@ -588,10 +591,10 @@ function ExcerptInput(props) {
   }
 
   function addPassage(group) {
-    if (!passageDraft.trim()) return;
-    var entry = {structured: true, piece: group.piece, movement: group.movement, measures: passageDraft.trim(), id: gid()};
+    if (!passageDraft.movement.trim() && !passageDraft.measures.trim()) return;
+    var entry = {structured: true, piece: group.piece, movement: passageDraft.movement.trim(), measures: passageDraft.measures.trim(), id: gid()};
     onChange([...excerpts, entry]);
-    setPassageDraft("");
+    setPassageDraft({movement:"", measures:""});
     setAddingPassageTo(null);
   }
 
@@ -700,27 +703,31 @@ function ExcerptInput(props) {
                 );
               }
               return (
-                <div key={g.key} className="bg-gray-50 rounded-lg px-3 py-2 space-y-1">
+                <div key={g.key} className="bg-gray-50 rounded-lg px-3 py-2 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-800">
-                      {g.piece}{g.movement ? " — " + g.movement : ""}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button onClick={function(){setAddingPassageTo(addingPassageTo === g.key ? null : g.key)}} className="text-xs text-indigo-500 hover:text-indigo-700" title="Add another passage">+ passage</button>
-                    </div>
+                    <span className="text-sm font-medium text-gray-800">{g.piece}</span>
+                    <button onClick={function(){setAddingPassageTo(addingPassageTo === g.key ? null : g.key); setPassageDraft({movement:"", measures:""})}} className="text-xs text-indigo-500 hover:text-indigo-700">+ excerpt</button>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="space-y-1 pl-2">
                     {g.entries.map(function(e) {
+                      var detail = "";
+                      if (e.movement && e.measures) detail = e.movement + " — mm. " + e.measures;
+                      else if (e.movement) detail = e.movement;
+                      else if (e.measures) detail = "mm. " + e.measures;
+                      else detail = "(full)";
                       return (
-                        <ExcerptChip key={e.id} excerpt={e} onDelete={function(){onChange(excerpts.filter(function(x){return x.id !== e.id}))}} onUpdate={function(updated){onChange(excerpts.map(function(x){return x.id === e.id ? updated : x}))}} showMeasuresOnly={g.entries.length > 1} />
+                        <div key={e.id} className="flex items-center gap-1.5">
+                          <ExcerptChip excerpt={e} onDelete={function(){onChange(excerpts.filter(function(x){return x.id !== e.id}))}} onUpdate={function(updated){onChange(excerpts.map(function(x){return x.id === e.id ? updated : x}))}} showMeasuresOnly={true} displayLabel={detail} />
+                        </div>
                       );
                     })}
                   </div>
                   {addingPassageTo === g.key && (
-                    <div className="flex gap-2 items-center mt-1">
-                      <input className="border border-gray-300 rounded-lg px-2 py-1 text-xs flex-1 focus:outline-none focus:ring-1 focus:ring-indigo-300" value={passageDraft} onChange={function(ev){setPassageDraft(ev.target.value)}} placeholder={isDMA ? "Which movement or section?" : "mm. 396-end"} onKeyDown={function(ev){if(ev.key==="Enter") addPassage(g); if(ev.key==="Escape") setAddingPassageTo(null)}} autoFocus />
-                      <button onClick={function(){addPassage(g)}} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Add</button>
-                      <button onClick={function(){setAddingPassageTo(null); setPassageDraft("")}} className="text-xs text-gray-400 hover:text-gray-600">✕</button>
+                    <div className="flex gap-2 items-end mt-1 pl-2">
+                      <Inp label="Movement" value={passageDraft.movement} onChange={function(ev){setPassageDraft({...passageDraft, movement: ev.target.value})}} placeholder="IV" style={{width:80}} />
+                      <Inp label="Measures" value={passageDraft.measures} onChange={function(ev){setPassageDraft({...passageDraft, measures: ev.target.value})}} placeholder="1-20" style={{width:100}} />
+                      <button onClick={function(){addPassage(g)}} className="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 mb-0.5">Add</button>
+                      <button onClick={function(){setAddingPassageTo(null); setPassageDraft({movement:"", measures:""})}} className="text-xs text-gray-400 hover:text-gray-600 mb-0.5">✕</button>
                     </div>
                   )}
                 </div>
