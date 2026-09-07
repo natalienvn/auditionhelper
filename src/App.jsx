@@ -740,10 +740,9 @@ function AuditionForm(props) {
   var onCancel = props.onCancel;
   var allAuditions = props.allAuditions || [];
   var auditionType = props.auditionType || "orchestral";
-  var defaultMilestones = auditionType === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL;
   var defaults = auditionType === "dma"
-    ? {id: gid(), type: "dma", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", roundType:"live", notes:"", excerpts:[], milestones: defaultMilestones}
-    : {id: gid(), type: "orchestral", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", notes:"", excerpts:[], milestones: defaultMilestones};
+    ? {id: gid(), type: "dma", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", roundType:"live", notes:"", excerpts:[], milestones: []}
+    : {id: gid(), type: "orchestral", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", notes:"", excerpts:[], milestones: []};
   var [f, setF] = useState(initial || defaults);
   var [autoShort, setAutoShort] = useState(!initial || !initial.shortName);
   var [showMilestones, setShowMilestones] = useState(false);
@@ -846,7 +845,7 @@ function RunThroughPanel(props) {
   var upcoming = [];
   active.forEach(function(a) {
     var days = daysUntil(a.date);
-    var aMiles = a.milestones && a.milestones.length > 0 ? a.milestones : (a.type === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL);
+    var aMiles = a.milestones || [];
     aMiles.forEach(function(m) {
       if (days <= m.daysOut && days > 0) {
         upcoming.push({...m, orchestra: getShortName(a), daysLeft: days});
@@ -887,7 +886,7 @@ function MilestonesTab(props) {
     var result = [];
     active.forEach(function(a) {
       var days = daysUntil(a.date);
-      var miles = a.milestones || (a.type === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL);
+      var miles = a.milestones || [];
       miles.forEach(function(m) {
         var mKey = a.id + "::" + m.label;
         var targetDate = new Date(a.date + "T12:00:00");
@@ -3358,7 +3357,7 @@ export default function App(props) {
     var mc = (data.settings || {}).milestoneComplete || {};
     var urgent = [];
     active.forEach(function(a) {
-      var aMiles = a.milestones && a.milestones.length > 0 ? a.milestones : (a.type === "dma" ? DEFAULT_MILESTONES_DMA : DEFAULT_MILESTONES_ORCHESTRAL);
+      var aMiles = a.milestones || [];
       aMiles.forEach(function(m) {
         var mKey = a.id + "::" + m.label;
         if (mc[mKey]) return;
