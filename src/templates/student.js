@@ -50,7 +50,7 @@ export default {
   pick: "I'm a school student",
   blurb: "All-state and region auditions, youth orchestra, solo & ensemble, chair tests, college auditions.",
   glyph: "sharp",
-  color: "#c8451f",
+  color: "#e2562a",
   simple: true,
   audience: "student",
   words: { event: "event", events: "events", item: "thing to practice", items: "things to practice" },

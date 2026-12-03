@@ -68,18 +68,15 @@ function TemplateCovers(props) {
       {listTemplates().map(function(t) {
         return (
           <button key={t.id} type="button" onClick={function(){props.onPick(t.id)}}
-            className="group text-left flex flex-col justify-between min-h-44 p-4 border-2 border-gray-900 transition-transform hover:-translate-x-0.5 hover:-translate-y-0.5"
-            style={{background: t.color, color: "#fffdf7", boxShadow: "4px 4px 0 var(--ink)"}}>
-            <div className="flex items-start justify-between gap-2">
-              <span className="caps opacity-80">Prova edition</span>
-              <Glyph name={t.glyph} size={26} />
-            </div>
+            className="sheet group text-left flex flex-col gap-4 p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
+            <span className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{background: "color-mix(in oklab, " + t.color + " 12%, #fff)", color: t.color}}>
+              <Glyph name={t.glyph} size={24} />
+            </span>
             <div>
-              <div className="h-px bg-current opacity-50 mb-2" />
-              <div className="font-serif text-2xl font-bold leading-tight">{t.pick}</div>
-              <div className="text-sm opacity-90 mt-1 leading-snug">{t.blurb}</div>
-              <div className="h-px bg-current opacity-50 mt-2" />
+              <div className="text-lg font-bold text-gray-900 leading-tight">{t.pick}</div>
+              <div className="text-sm text-gray-600 mt-1 leading-snug">{t.blurb}</div>
             </div>
+            <span className="mt-auto text-sm font-semibold opacity-0 group-hover:opacity-100 transition-opacity" style={{color: t.color}}>Choose →</span>
           </button>
         );
       })}
@@ -92,13 +89,12 @@ function Onboarding(props) {
     <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
       <div className="text-center space-y-3">
         <ProvaMark size={48} className="mx-auto" />
-        <div className="caps text-gray-600">Welcome to Prova</div>
-        <h1 className="text-4xl sm:text-6xl font-bold text-gray-900 leading-none">What are you preparing for?</h1>
+        <div className="text-sm font-semibold text-indigo-600">Welcome to Prova</div>
+        <h1 className="text-3xl sm:text-5xl font-bold text-gray-900">What are you preparing for?</h1>
         <p className="tempo text-lg text-gray-600">Pick one and Prova sets itself up for it. You can add more later.</p>
-        <div className="staff max-w-xs mx-auto" />
       </div>
       <TemplateCovers onPick={props.onPick} />
-      <div className="text-center border-t border-gray-300 pt-6 space-y-2">
+      <div className="text-center pt-4 space-y-3">
         <p className="text-gray-700">Not preparing yourself?</p>
         <Btn variant="secondary" onClick={props.onSupporter}>I'm a teacher or parent following a student</Btn>
       </div>
@@ -121,14 +117,14 @@ function PrepsDialog(props) {
         </>
       ) : (
         <>
-          <ul className="border-y-2 border-gray-900 divide-y divide-gray-300">
+          <ul className="divide-y divide-gray-200">
             {props.preps.map(function(p) {
               var t = getTemplate(p.templateId);
               var n = props.counts[p.id] || 0;
               var current = p.id === props.activeId;
               return (
                 <li key={p.id} className="py-3 flex items-center gap-3 flex-wrap">
-                  <span className="w-9 h-11 flex items-center justify-center shrink-0 border border-gray-900" style={{background: t.color, color: "#fffdf7"}}><Glyph name={t.glyph} size={18} /></span>
+                  <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{background: "color-mix(in oklab, " + t.color + " 12%, #fff)", color: t.color}}><Glyph name={t.glyph} size={18} /></span>
                   {renaming === p.id ? (
                     <form className="flex-1 flex gap-2 min-w-48" onSubmit={function(e){e.preventDefault(); props.onRename(p.id, name); setRenaming(null)}}>
                       <input className="field flex-1" value={name} autoFocus aria-label="Prep name" onChange={function(e){setName(e.target.value)}} />
@@ -136,7 +132,7 @@ function PrepsDialog(props) {
                     </form>
                   ) : (
                     <div className="flex-1 min-w-0">
-                      <div className="font-serif text-xl font-bold text-gray-900 leading-tight truncate">{p.name}</div>
+                      <div className="text-xl font-bold text-gray-900 leading-tight truncate">{p.name}</div>
                       <div className="text-xs text-gray-500">{t.label} · {n} {n === 1 ? t.words.event : t.words.events}{current ? " · open now" : ""}</div>
                     </div>
                   )}
@@ -166,8 +162,7 @@ function ProgramNav(props) {
     var on = props.view === p.id;
     return (
       <button type="button" onClick={function(){props.onGo(p.id)}} aria-current={on ? "page" : undefined}
-        className={"w-full flex items-baseline gap-3 text-left py-2 pr-2 border-l-4 pl-3 transition-colors " + (on ? "border-indigo-600 text-gray-900 font-bold bg-white" : "border-transparent text-gray-700 hover:border-gray-400 hover:text-gray-900")}>
-        <span className="font-serif italic w-7 shrink-0 text-right text-gray-500">{p.numeral}</span>
+        className={"w-full flex items-center gap-3 text-left py-2 px-3 rounded-xl text-[0.95rem] transition-colors " + (on ? "bg-indigo-100 text-indigo-800 font-semibold" : "text-gray-700 hover:bg-gray-100 hover:text-gray-900")}>
         <span className="flex-1">{p.label}</span>
         {p.alert && <span className="w-2 h-2 rounded-full bg-indigo-600 self-center" aria-label="Something is due" />}
       </button>
@@ -177,36 +172,36 @@ function ProgramNav(props) {
     <nav className="flex flex-col gap-5 h-full" aria-label="Contents">
       <div className="flex items-center gap-2 px-1">
         <ProvaMark size={30} />
-        <span className="font-serif text-2xl font-bold tracking-tight text-gray-900">Prova</span>
+        <span className="text-xl font-extrabold tracking-tight text-gray-900">Prova</span>
       </div>
       {prep && (
-        <button type="button" onClick={props.onPreps} className="text-left p-3 border-2 border-gray-900 block w-full" style={{background: tpl.color, color: "#fffdf7", boxShadow: "3px 3px 0 var(--ink)"}} aria-label={"Now preparing " + prep.name + ". Switch, add or delete preps."}>
+        <button type="button" onClick={props.onPreps} className="text-left p-4 rounded-2xl block w-full transition-transform hover:-translate-y-0.5" style={{background: tpl.color, color: "#fff", boxShadow: "0 12px 24px -14px " + tpl.color}} aria-label={"Now preparing " + prep.name + ". Switch, add or delete preps."}>
           <div className="flex items-center justify-between gap-2">
-            <span className="caps opacity-80">Now preparing</span>
+            <span className="text-xs font-medium opacity-80">Now preparing</span>
             <Glyph name={tpl.glyph} size={18} />
           </div>
-          <div className="font-serif text-2xl font-bold leading-tight mt-1 break-words">{prep.name}</div>
-          <div className="caps mt-2 underline underline-offset-4 decoration-1">Switch or add a prep</div>
+          <div className="text-xl font-bold leading-tight mt-1 break-words">{prep.name}</div>
+          <div className="text-xs font-medium mt-2 opacity-90">Switch or add a prep →</div>
         </button>
       )}
       {prep && (
         <div>
-          <div className="caps text-gray-500 px-1 mb-1">Program</div>
+          <div className="caps text-gray-400 px-3 mb-1">Your prep</div>
           <Row id="home" numeral="" label="Overview" />
-          {tpl.sections.map(function(s, i) {
-            return <Row key={s.id} id={s.id} numeral={ROMAN[i] + "."} label={s.label} alert={s.id === "milestones" && props.milestoneAlert} />;
+          {tpl.sections.map(function(s) {
+            return <Row key={s.id} id={s.id} numeral="" label={s.label} alert={s.id === "milestones" && props.milestoneAlert} />;
           })}
         </div>
       )}
       <div>
-        <div className="caps text-gray-500 px-1 mb-1">You</div>
+        <div className="caps text-gray-400 px-3 mb-1">You</div>
         <Row id="studio" numeral="" label={props.supporter ? "My students" : "Sharing"} />
         <Row id="friends" numeral="" label="Friends" />
         <Row id="profile" numeral="" label="Profile" />
         {prep && <Row id="settings" numeral="" label="Settings" />}
         {!prep && <button type="button" onClick={props.onPreps} className="w-full text-left py-2 pl-4 text-indigo-600 underline underline-offset-2">Start a prep of my own</button>}
       </div>
-      <div className="mt-auto pt-4 border-t border-gray-300 flex items-center gap-3">
+      <div className="mt-auto pt-4 border-t border-gray-200 flex items-center gap-3">
         <Avatar value={props.avatar} name={props.name} size={38} />
         <div className="min-w-0 flex-1">
           <div className="font-bold text-sm text-gray-900 truncate">{props.name || "You"}</div>
@@ -234,16 +229,16 @@ function EventEntry(props) {
   var active = isActive(a);
   var items = a.items || [];
   return (
-    <article className={"sheet grid grid-cols-[4.5rem_1fr] sm:grid-cols-[6rem_1fr] " + (active ? "" : "opacity-80")}>
-      <div className="border-r border-gray-900 p-2 sm:p-3 text-center flex flex-col items-center justify-start gap-0.5" style={active ? {background: "var(--accent)", color: "#fffdf7"} : null}>
+    <article className={"sheet grid grid-cols-[5rem_1fr] sm:grid-cols-[6.5rem_1fr] " + (active ? "" : "opacity-75")}>
+      <div className={"m-3 mr-0 rounded-2xl p-2 sm:p-3 text-center flex flex-col items-center justify-start gap-0.5 self-start " + (active ? "bg-indigo-100 text-indigo-800" : "bg-gray-100 text-gray-600")}>
         {dt ? (
           <>
             <span className="caps">{dt.toLocaleDateString("en-US", {month: "short"})}</span>
-            <span className="font-serif font-bold leading-none text-4xl sm:text-5xl">{dt.getDate()}</span>
+            <span className="font-bold leading-none text-3xl sm:text-4xl tracking-tight">{dt.getDate()}</span>
             <span className="text-xs opacity-80">{dt.getFullYear()}</span>
           </>
         ) : (<span className="caps mt-2">No date</span>)}
-        {active && dt && d >= 0 && <span className="caps mt-2 pt-2 border-t border-current w-full">{d === 0 ? "Today" : d + (d === 1 ? " day" : " days")}</span>}
+        {active && dt && d >= 0 && <span className="text-xs font-semibold mt-1.5 pt-1.5 border-t border-current/20 w-full">{d === 0 ? "Today" : d + (d === 1 ? " day" : " days")}</span>}
       </div>
       <div className="p-4 space-y-3 min-w-0">
         <div className="flex items-start justify-between gap-2 flex-wrap">
@@ -251,7 +246,7 @@ function EventEntry(props) {
           <Badge event={a} />
         </div>
         <div>
-          <h3 className="text-2xl font-bold text-gray-900 leading-tight break-words">{a.title}</h3>
+          <h3 className="text-xl font-bold text-gray-900 leading-tight break-words">{a.title}</h3>
           <p className="text-sm text-gray-600">{[a.location, a.stage].filter(Boolean).join(" · ")}</p>
         </div>
         {(deadlines.length > 0 || textDetails.length > 0) && (
@@ -274,7 +269,7 @@ function EventEntry(props) {
         )}
         {list.length > 0 && active && (
           <div className="flex items-center gap-3">
-            <div className="flex-1 h-1.5 bg-gray-200"><div className="h-1.5 bg-gray-900 transition-all" style={{width: Math.round(doneCount / list.length * 100) + "%"}} /></div>
+            <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden"><div className="h-1.5 bg-indigo-600 rounded-full transition-all" style={{width: Math.round(doneCount / list.length * 100) + "%"}} /></div>
             <span className="text-xs text-gray-600 shrink-0">{props.template.simple ? "To-do" : "Checklist"} {doneCount} of {list.length}</span>
           </div>
         )}
@@ -670,17 +665,17 @@ export default function App(props) {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[17.5rem_1fr]">
-      <aside className="hidden lg:block border-r-2 border-gray-900 bg-gray-50">
+      <aside className="hidden lg:block border-r border-gray-200 bg-white">
         <div className="sticky top-0 h-screen overflow-y-auto p-5">{nav}</div>
       </aside>
 
-      <header className="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-4 py-2.5 border-b-2 border-gray-900" style={{background: "var(--paper)"}}>
+      <header className="lg:hidden sticky top-0 z-30 flex items-center gap-3 px-4 py-2.5 border-b border-gray-200 backdrop-blur-md" style={{background: "rgb(255 255 255 / 0.85)"}}>
         <ProvaMark size={28} />
         <button type="button" className="flex-1 min-w-0 text-left" onClick={function(){setPrepsDialog("list")}} aria-label="Switch, add or delete preps">
           <span className="caps text-gray-500 block leading-tight">{prep ? "Now preparing" : "Prova"}</span>
-          <span className="font-serif text-lg font-bold text-gray-900 leading-tight block truncate">{prep ? prep.name : titles.studio}</span>
+          <span className="text-base font-bold text-gray-900 leading-tight block truncate">{prep ? prep.name : titles.studio}</span>
         </button>
-        <button type="button" className="key key-secondary !px-3" onClick={function(){setMenuOpen(true)}} aria-label="Open contents"><Glyph name="menu" size={16} /> Contents</button>
+        <button type="button" className="key key-secondary !px-3" onClick={function(){setMenuOpen(true)}} aria-label="Open contents"><Glyph name="menu" size={16} /> Menu</button>
       </header>
       {menuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 overflow-y-auto p-5" style={{background: "var(--paper)"}}>
@@ -692,10 +687,10 @@ export default function App(props) {
       <main className="px-4 sm:px-8 lg:px-12 py-6 lg:py-10 pb-28 max-w-4xl w-full space-y-6">
         {currentView === "home" && prep && (
           <div className="space-y-8">
-            <div className="text-center space-y-2 pt-2">
-              <div className="caps text-indigo-600">{template.label}</div>
-              <h1 className={"font-bold text-gray-900 leading-none break-words " + (prep.name.length > 16 ? "text-4xl sm:text-5xl" : "text-5xl sm:text-7xl")}>{prep.name}</h1>
-              <p className="tempo text-lg text-gray-700">
+            <div className="space-y-1.5 pt-1">
+              {template.label !== prep.name && <div className="text-sm font-semibold text-indigo-600">{template.label}</div>}
+              <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 break-words">{prep.name}</h1>
+              <p className="text-gray-500">
                 {(function() {
                   var isBirthday = false;
                   if (profile.birthday) {
@@ -706,11 +701,10 @@ export default function App(props) {
                   return (isBirthday ? "Happy birthday! " : "") + (who || "Welcome back");
                 })()}
               </p>
-              <div className="staff staff-accent max-w-sm mx-auto" />
             </div>
 
             {urgentMilestones.length > 0 && !remindersDismissed && (
-              <div className="border-2 border-gray-900 p-4 space-y-2" style={{background: "#f1e3ba"}}>
+              <div className="rounded-2xl p-4 space-y-2 bg-amber-50 border border-amber-200">
                 <div className="flex items-center justify-between">
                   <span className="caps text-gray-900">Coming due</span>
                   <button onClick={function(){setRemindersDismissed(true)}} className="text-gray-700 hover:text-gray-900" aria-label="Dismiss">✕</button>
@@ -732,10 +726,10 @@ export default function App(props) {
               <section className="sheet p-5 sm:p-7 grid sm:grid-cols-[1fr_auto] gap-6 items-center">
                 <div className="space-y-2 min-w-0">
                   <div className="caps text-gray-500">Next up</div>
-                  <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 leading-tight break-words">{nextUp.title}</h2>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 break-words">{nextUp.title}</h2>
                   <p className="text-gray-700">{[kindLabel(nextUp), nextUp.date ? fmtDate(nextUp.date) : "no date yet", nextUp.location].filter(Boolean).join(" · ")}</p>
                   {(nextUp.items || []).length > 0 && (
-                    <p className="text-sm text-gray-600"><span className="font-serif text-xl font-bold text-gray-900">{readinessPct(nextUp, data.readiness)}%</span> ready across {nextUp.items.length} {nextUp.items.length === 1 ? template.words.item : template.words.items}</p>
+                    <p className="text-sm text-gray-600"><span className="text-lg font-bold text-gray-900">{readinessPct(nextUp, data.readiness)}%</span> ready across {nextUp.items.length} {nextUp.items.length === 1 ? template.words.item : template.words.items}</p>
                   )}
                   <div className="flex gap-3 flex-wrap pt-2">
                     <Btn onClick={function(){go("planner")}}>{template.simple ? "What should I practice?" : "Open the planner"}</Btn>
@@ -753,19 +747,19 @@ export default function App(props) {
             )}
 
             <section>
-              <div className="caps text-gray-500 mb-2">Program</div>
-              <ol className="border-t-2 border-gray-900">
-                {sections.map(function(s, i) {
+              <div className="caps text-gray-400 mb-2">Your prep</div>
+              <ol className="sheet divide-y divide-gray-100 overflow-hidden">
+                {sections.map(function(s) {
                   var note = s.id === "events" ? prepEvents.filter(isActive).length + " upcoming"
                     : s.id === "milestones" ? prepMilestones.filter(function(m){return !m.completed}).length + " to go"
                     : s.id === "practice" ? prepPractice.filter(function(p){return daysUntil(p.date) > -7}).reduce(function(t,p){return t + p.minutes}, 0) + " min this week"
                     : "";
                   return (
                     <li key={s.id}>
-                      <button type="button" onClick={function(){go(s.id)}} className="w-full flex items-baseline gap-4 py-3 border-b border-gray-300 text-left hover:bg-white transition-colors px-1">
-                        <span className="font-serif italic text-xl w-10 text-right text-gray-500">{ROMAN[i]}.</span>
-                        <span className="font-serif text-2xl font-bold text-gray-900 flex-1">{s.label}</span>
-                        <span className="text-sm text-gray-600">{note}</span>
+                      <button type="button" onClick={function(){go(s.id)}} className="w-full flex items-center gap-4 py-3.5 px-5 text-left hover:bg-gray-50 transition-colors">
+                        <span className="font-semibold text-gray-900 flex-1">{s.label}</span>
+                        <span className="text-sm text-gray-500">{note}</span>
+                        <span className="text-gray-300" aria-hidden="true">›</span>
                       </button>
                     </li>
                   );
@@ -774,7 +768,7 @@ export default function App(props) {
             </section>
 
             {template.audience === "student" && !(settings.sharing || []).length && (
-              <section className="border border-dashed border-gray-500 p-4 flex items-center justify-between gap-3 flex-wrap">
+              <section className="rounded-2xl bg-indigo-50 border border-indigo-100 p-5 flex items-center justify-between gap-3 flex-wrap">
                 <p className="text-gray-800">Want your teacher or a parent to see how it's going?</p>
                 <Btn variant="secondary" onClick={function(){go("studio")}}>Share my progress</Btn>
               </section>
@@ -784,7 +778,7 @@ export default function App(props) {
         )}
 
         {section && (
-          <SectionHead kicker={prep.name + " · " + ROMAN[sectionIndex] + "."} title={section.label}
+          <SectionHead kicker={prep.name} title={section.label}
             right={section.id === "events" && !editing ? <Btn onClick={function(){setEditing("new")}}><Glyph name="plus" size={14} /> Add</Btn> : null} />
         )}
         {!section && currentView !== "home" && <SectionHead kicker="You" title={titles[currentView]} />}
@@ -822,11 +816,11 @@ export default function App(props) {
                 <>
                   {present.length > 1 && (
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={function(){setKindFilter("all")}} aria-pressed={filter === "all"} className={"px-3 py-1 text-sm border " + (filter === "all" ? "bg-gray-900 text-white border-gray-900 font-bold" : "border-gray-300 text-gray-700")}>All ({sorted.length})</button>
+                      <button type="button" onClick={function(){setKindFilter("all")}} aria-pressed={filter === "all"} className={"chip " + (filter === "all" ? "chip-on" : "")}>All ({sorted.length})</button>
                       {present.map(function(id) {
                         var k = getKind({kind: id, templateId: template.id});
                         var n = sorted.filter(function(a){return getKind(a).id === id}).length;
-                        return (<button key={id} type="button" onClick={function(){setKindFilter(id)}} aria-pressed={filter === id} className={"px-3 py-1 text-sm border " + (filter === id ? "bg-indigo-600 text-white border-gray-900 font-bold" : "border-gray-300 text-gray-700")}>{k.short} ({n})</button>);
+                        return (<button key={id} type="button" onClick={function(){setKindFilter(id)}} aria-pressed={filter === id} className={"chip " + (filter === id ? "chip-on" : "")}>{k.short} ({n})</button>);
                       })}
                     </div>
                   )}

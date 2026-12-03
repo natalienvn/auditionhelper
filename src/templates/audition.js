@@ -9,7 +9,7 @@ export default {
   pick: "An audition",
   blurb: "Orchestra jobs, conservatory and college programs. Excerpt lists, rounds, mock auditions.",
   glyph: "fermata",
-  color: "#7b1e2b",
+  color: "#a3243b",
   simple: false,
   words: { event: "audition", events: "auditions", item: "excerpt", items: "excerpts" },
   sections: [

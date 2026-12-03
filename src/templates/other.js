@@ -8,7 +8,7 @@ export default {
   pick: "Something else",
   blurb: "A gig, a recording session, a masterclass. Name it yourself.",
   glyph: "segno",
-  color: "#3b3a36",
+  color: "#55525e",
   simple: false,
   words: { event: "event", events: "events", item: "piece", items: "pieces" },
   sections: [

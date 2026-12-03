@@ -132,49 +132,51 @@ export function RBadge(props) {
   );
 }
 
-// Days to go, drawn as a multi-measure rest: the bar with a number over it
-// that tells a player how long until they come in.
+// Days to go, as a ring that fills over the last 60 days.
 export function MultiRest(props) {
   var d = props.days;
   var label = d === 0 ? "today" : d === 1 ? "day to go" : "days to go";
   if (d < 0 || d === Infinity || d === undefined) return null;
-  var w = props.width || 120;
+  var size = props.big ? 132 : 76;
+  var sw = props.big ? 9 : 6;
+  var r = (size - sw) / 2;
+  var c = 2 * Math.PI * r;
+  var frac = Math.max(0.04, Math.min(1, 1 - d / 60));
   return (
-    <div className={"inline-flex flex-col items-center " + (props.className || "")} title={d + " " + label}>
-      <span className="font-serif font-bold leading-none" style={{fontSize: props.big ? 44 : 26, color: d <= 7 ? "var(--accent)" : "var(--ink)"}}>{d === 0 ? "0" : d}</span>
-      <svg width={w} height="18" viewBox={"0 0 " + w + " 18"} aria-hidden="true" className="mt-1">
-        {[1, 5, 9, 13, 17].map(function(y) { return <line key={y} x1="0" x2={w} y1={y} y2={y} stroke="currentColor" strokeWidth="0.6" opacity="0.45" />; })}
-        <rect x="14" y="6.5" width={w - 28} height="5" fill="currentColor" />
-        <rect x="13" y="2" width="1.6" height="14" fill="currentColor" />
-        <rect x={w - 14.6} y="2" width="1.6" height="14" fill="currentColor" />
+    <div className={"relative inline-flex items-center justify-center shrink-0 " + (props.className || "")} style={{width: size, height: size}} title={d + " " + label}>
+      <svg width={size} height={size} viewBox={"0 0 " + size + " " + size} aria-hidden="true" className="absolute inset-0 -rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-indigo-100)" strokeWidth={sw} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent)" strokeWidth={sw} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} />
       </svg>
-      <span className="caps text-gray-500 mt-1">{label}</span>
+      <div className="text-center leading-none">
+        <div className="font-bold tracking-tight text-gray-900" style={{fontSize: props.big ? 40 : 22}}>{d}</div>
+        <div className="text-gray-500 font-medium mt-1" style={{fontSize: props.big ? 12 : 9}}>{label}</div>
+      </div>
     </div>
   );
 }
 
-// Title with a staff ruled under it
+// Section title
 export function SectionHead(props) {
   return (
     <div className={props.className || ""}>
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          {props.kicker && <div className="caps text-indigo-600 mb-1">{props.kicker}</div>}
-          <h2 className="text-3xl sm:text-4xl font-bold leading-none text-gray-900">{props.title}</h2>
+          {props.kicker && <div className="text-sm font-semibold text-indigo-600 mb-1">{props.kicker}</div>}
+          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">{props.title}</h2>
         </div>
         {props.right}
       </div>
-      <div className="staff mt-3" />
     </div>
   );
 }
 
 export function Modal(props) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" style={{background: "rgb(27 25 21 / 0.45)"}} onClick={props.onClose}>
-      <div className={"sheet w-full max-h-[92vh] overflow-y-auto " + (props.wide ? "sm:max-w-3xl" : "sm:max-w-lg")} style={{boxShadow: "8px 8px 0 rgb(27 25 21 / 0.35)"}} onClick={function(e){e.stopPropagation()}} role="dialog" aria-modal="true" aria-label={props.title}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" style={{background: "rgb(28 27 34 / 0.35)", backdropFilter: "blur(6px)"}} onClick={props.onClose}>
+      <div className={"sheet w-full max-h-[92vh] overflow-y-auto rounded-b-none sm:rounded-b-[20px] shadow-2xl " + (props.wide ? "sm:max-w-3xl" : "sm:max-w-lg")} onClick={function(e){e.stopPropagation()}} role="dialog" aria-modal="true" aria-label={props.title}>
         <div className="flex items-start justify-between gap-3 px-5 pt-5">
-          <h3 className="text-2xl font-bold text-gray-900 leading-tight">{props.title}</h3>
+          <h3 className="text-xl font-bold text-gray-900 leading-tight">{props.title}</h3>
           <button onClick={props.onClose} className="text-gray-500 hover:text-gray-900 text-lg leading-none p-1" aria-label="Close">✕</button>
         </div>
         <div className="p-5 space-y-4">{props.children}</div>
@@ -256,12 +258,12 @@ export function isPhoto(value) {
 export function Avatar(props) {
   var size = props.size || 40;
   var value = props.value;
-  var frame = "rounded-full overflow-hidden shrink-0 bg-gray-100 flex items-center justify-center " + (props.className || "");
-  var style = {width: size, height: size, border: "1.5px solid var(--ink)"};
+  var frame = "rounded-full overflow-hidden shrink-0 bg-indigo-100 flex items-center justify-center " + (props.className || "");
+  var style = {width: size, height: size, boxShadow: "0 0 0 2px #fff, 0 0 0 3px var(--color-gray-200)"};
   if (isPhoto(value)) {
     return (<span className={frame} style={style}><img src={value} alt={props.name ? props.name + "'s photo" : "Profile photo"} width={size} height={size} className="w-full h-full object-cover" /></span>);
   }
   var comp = value && COMPOSER_AVATARS.find(function(c) { return c.id === value; });
   if (comp) return (<span className={frame} style={style}><ComposerAvatarSVG composer={comp} size={size} /></span>);
-  return (<span className={frame} style={style}><span className="font-serif font-bold text-gray-700" style={{fontSize: size * 0.45}}>{props.name ? props.name.trim()[0].toUpperCase() : "♪"}</span></span>);
+  return (<span className={frame} style={style}><span className="font-bold text-indigo-700" style={{fontSize: size * 0.42}}>{props.name ? props.name.trim()[0].toUpperCase() : "♪"}</span></span>);
 }

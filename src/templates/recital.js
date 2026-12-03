@@ -7,7 +7,7 @@ export default {
   pick: "A concert or recital",
   blurb: "A full program: stamina, order, collaborators, the hall, the audience.",
   glyph: "repeat",
-  color: "#1e3354",
+  color: "#2f55c8",
   simple: false,
   words: { event: "concert", events: "concerts", item: "piece", items: "pieces" },
   sections: [

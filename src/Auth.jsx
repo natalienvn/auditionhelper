@@ -42,12 +42,11 @@ export default function Auth() {
       <div className="max-w-sm w-full space-y-7">
         <div className="text-center space-y-3">
           <ProvaMark size={56} className="mx-auto" />
-          <h1 className="text-6xl font-bold text-gray-900 leading-none">Prova</h1>
-          <div className="staff max-w-40 mx-auto" />
-          <p className="tempo text-lg text-gray-600">Prepare for every performance, one run-through at a time.</p>
+          <h1 className="text-4xl font-extrabold text-gray-900 tracking-tight">Prova</h1>
+          <p className="text-gray-500">Prepare for every performance, one run-through at a time.</p>
         </div>
         <div className="sheet p-6 sm:p-8 space-y-5">
-          <p className="caps text-gray-600 text-center">{isSignUp ? "Create your account" : "Sign in to continue"}</p>
+          <p className="font-semibold text-gray-900 text-center">{isSignUp ? "Create your account" : "Sign in to continue"}</p>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <Inp label="Email" type="email" value={email} onChange={function(e) { setEmail(e.target.value); }} placeholder="you@email.com" required autoComplete="email" />

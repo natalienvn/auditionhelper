@@ -7,7 +7,7 @@ export default {
   pick: "A jury or exam",
   blurb: "Requirements, technical work, a short program for faculty or an examiner.",
   glyph: "doublebar",
-  color: "#28483a",
+  color: "#1f7a5c",
   simple: false,
   words: { event: "jury", events: "juries", item: "requirement", items: "requirements" },
   sections: [

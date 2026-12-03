@@ -31,7 +31,7 @@ function ConsentBox(props) {
   var p = props.person;
   var name = p.name || p.email || "This person";
   return (
-    <div className="border-2 border-gray-900 p-4 space-y-3 bg-white">
+    <div className="sheet p-5 space-y-3">
       <div className="flex items-center gap-3">
         <Avatar value={p.avatar} name={name} size={44} />
         <div>
@@ -41,7 +41,7 @@ function ConsentBox(props) {
       </div>
       <div className="flex gap-2">
         {["teacher", "parent"].map(function(r) {
-          return (<button key={r} type="button" onClick={function(){props.onRelation(r)}} aria-pressed={props.relation === r} className={"px-3 py-1 text-sm border " + (props.relation === r ? "bg-indigo-600 text-white border-gray-900 font-bold" : "border-gray-300 text-gray-700")}>{r === "teacher" ? "My teacher or director" : "My parent or guardian"}</button>);
+          return (<button key={r} type="button" onClick={function(){props.onRelation(r)}} aria-pressed={props.relation === r} className={"chip " + (props.relation === r ? "chip-on" : "")}>{r === "teacher" ? "My teacher or director" : "My parent or guardian"}</button>);
         })}
       </div>
       <div>
@@ -175,7 +175,7 @@ function StudentCard(props) {
       <button type="button" onClick={function(){setOpen(!open)}} aria-expanded={open} className="w-full text-left p-4 flex items-center gap-4">
         <Avatar value={st.profile.avatar_id} name={name} size={52} />
         <div className="flex-1 min-w-0">
-          <h4 className="font-serif text-xl font-bold text-gray-900 leading-tight truncate">{name}</h4>
+          <h4 className="text-xl font-bold text-gray-900 leading-tight truncate">{name}</h4>
           <p className="text-sm text-gray-600">{[st.profile.instrument, next ? "Next: " + next.title + (next.date ? ", " + fmtDate(next.date) : "") : "Nothing upcoming"].filter(Boolean).join(" · ")}</p>
           <p className="text-xs text-gray-500 mt-0.5">{weekMins ? minsToHM(weekMins) + " practiced on " + Object.keys(daysPracticed).length + " of the last 7 days" : "No practice logged in the last 7 days"}{overdue.length ? " · " + overdue.length + " step" + (overdue.length !== 1 ? "s" : "") + " overdue" : ""}</p>
         </div>
@@ -196,11 +196,11 @@ function StudentCard(props) {
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div>
                     <KindChip event={ev} short />
-                    <h5 className="font-serif text-lg font-bold text-gray-900 mt-1 leading-tight">{ev.title}</h5>
+                    <h5 className="text-lg font-bold text-gray-900 mt-1 leading-tight">{ev.title}</h5>
                     <p className="text-sm text-gray-600">{[ev.date ? fmtDate(ev.date) + (daysUntil(ev.date) >= 0 ? " (" + daysUntil(ev.date) + " days)" : "") : "No date yet", ev.location, ev.status].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="text-right">
-                    <div className="font-serif text-2xl font-bold text-gray-900 leading-none">{pct}%</div>
+                    <div className="text-2xl font-bold text-gray-900 leading-none">{pct}%</div>
                     <div className="caps text-gray-500">ready</div>
                   </div>
                 </div>
@@ -312,14 +312,14 @@ function RosterPanel(props) {
         </div>
         <div className="flex gap-2 flex-wrap">
           {["teacher", "parent"].map(function(r) {
-            return (<button key={r} type="button" onClick={function(){patchStudio(function(st){return {...st, relation: r}})}} aria-pressed={relation === r} className={"px-3 py-1 text-sm border " + (relation === r ? "bg-indigo-600 text-white border-gray-900 font-bold" : "border-gray-300 text-gray-700")}>{r === "teacher" ? "I'm a teacher or director" : "I'm a parent or guardian"}</button>);
+            return (<button key={r} type="button" onClick={function(){patchStudio(function(st){return {...st, relation: r}})}} aria-pressed={relation === r} className={"chip " + (relation === r ? "chip-on" : "")}>{r === "teacher" ? "I'm a teacher or director" : "I'm a parent or guardian"}</button>);
           })}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="space-y-2">
             <p className="caps text-gray-600">Invite with your code</p>
             <div className="flex items-center gap-3">
-              <span className="font-serif text-3xl font-bold tracking-widest text-gray-900 select-all">{code || "······"}</span>
+              <span className="text-3xl font-bold tracking-widest text-gray-900 select-all">{code || "······"}</span>
               {code && <Btn variant="secondary" onClick={copyCode}>{copied ? "Copied" : "Copy"}</Btn>}
             </div>
             <p className="text-sm text-gray-600">Give this to a student. They enter it under Sharing and choose to share with you.</p>
@@ -369,9 +369,9 @@ export function StudioView(props) {
   var [side, setSide] = useState(supporterFirst ? "follow" : "share");
   return (
     <div className="space-y-5">
-      <div className="flex gap-0 border-b-2 border-gray-900">
+      <div className="inline-flex gap-1 p-1 rounded-full bg-gray-100">
         {[["share", "Share my progress"], ["follow", "Follow a student"]].map(function(x) {
-          return (<button key={x[0]} type="button" onClick={function(){setSide(x[0])}} aria-pressed={side === x[0]} className={"px-4 py-2 caps " + (side === x[0] ? "bg-gray-900 text-white" : "text-gray-600 hover:text-gray-900")}>{x[1]}</button>);
+          return (<button key={x[0]} type="button" onClick={function(){setSide(x[0])}} aria-pressed={side === x[0]} className={"px-4 py-1.5 rounded-full text-sm font-semibold transition-colors " + (side === x[0] ? "bg-white text-gray-900 shadow-sm" : "text-gray-600 hover:text-gray-900")}>{x[1]}</button>);
         })}
       </div>
       {side === "share"

@@ -631,7 +631,7 @@ function KindPicker(props) {
         var on = props.value === k.id;
         return (
           <button key={k.id} type="button" onClick={function(){props.onChange(k.id)}} aria-pressed={on}
-            className={"text-left px-3 py-2 text-sm border transition-colors " + (on ? "bg-indigo-600 text-white border-gray-900 font-bold" : "bg-white text-gray-700 border-gray-300 hover:border-gray-900")}>
+            className={"text-left px-3.5 py-2.5 text-sm rounded-xl border transition-colors " + (on ? "bg-indigo-600 text-white border-indigo-600 font-semibold" : "bg-white text-gray-700 border-gray-200 hover:border-gray-400")}>
             {k.label}
           </button>
         );
@@ -787,7 +787,7 @@ export function EventForm(props) {
         </div>
       )}
       {!initial && (
-        <label className={"flex items-start gap-2 text-sm px-3 py-2 border " + (seedable.length ? "border-gray-900 text-gray-800" : "border-dashed border-gray-300 text-gray-500")}>
+        <label className={"flex items-start gap-2 text-sm px-3 py-2 border " + (seedable.length ? "rounded-xl border-gray-200 text-gray-800" : "rounded-xl border-gray-200 text-gray-500")}>
           <input type="checkbox" className="mt-1" checked={seedMilestones && seedable.length > 0} disabled={!seedable.length} onChange={function(e){setSeedMilestones(e.target.checked)}} />
           <span>
             {seedable.length
@@ -1188,7 +1188,7 @@ export function TemplatesEditor(props) {
       </div>
       <div className="flex flex-wrap gap-2">
         {kinds.map(function(x) {
-          return (<button key={x.id} type="button" onClick={function(){pick(x.id)}} aria-pressed={k.id === x.id} className={"px-3 py-1.5 text-sm border " + (k.id === x.id ? "bg-indigo-600 text-white border-gray-900 font-bold" : "bg-white text-gray-700 border-gray-300 hover:border-gray-900")}>{x.label}{x.custom ? " (yours)" : ""}</button>);
+          return (<button key={x.id} type="button" onClick={function(){pick(x.id)}} aria-pressed={k.id === x.id} className={"chip " + (k.id === x.id ? "chip-on" : "")}>{x.label}{x.custom ? " (yours)" : ""}</button>);
         })}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1206,7 +1206,7 @@ export function TemplatesEditor(props) {
         {cur.milestones.map(function(m, i) {
           return (
             <div key={i} className="flex items-center gap-3 text-sm border-b border-gray-200 px-1 py-1.5">
-              <span className="font-serif font-bold text-indigo-600 w-14 shrink-0">{m.daysOut} d</span>
+              <span className="font-bold text-indigo-600 w-14 shrink-0">{m.daysOut} d</span>
               <span className="flex-1">{m.label}</span>
               <button onClick={function(){edit("milestones", cur.milestones.filter(function(_, j){return j !== i}))}} className="text-gray-400 hover:text-red-600" aria-label={"Remove " + m.label}>&times;</button>
             </div>
@@ -1307,8 +1307,8 @@ export function SettingsPanel(props) {
               <p className="text-xs text-gray-500">{pushEnabled ? "You'll get daily reminders for milestones and dates" : "Turn on to get reminders on your phone"}</p>
             </div>
             <button onClick={togglePush} disabled={pushLoading} role="switch" aria-checked={pushEnabled} aria-label="Notifications"
-              className={"relative inline-flex h-7 w-12 items-center border border-gray-900 transition-colors " + (pushEnabled ? "bg-indigo-600" : "bg-gray-200")}>
-              <span className={"inline-block h-5 w-5 transform bg-white border border-gray-900 transition-transform " + (pushEnabled ? "translate-x-6" : "translate-x-0.5")} />
+              className={"relative inline-flex h-7 w-12 items-center rounded-full transition-colors " + (pushEnabled ? "bg-indigo-600" : "bg-gray-200")}>
+              <span className={"inline-block h-5 w-5 transform bg-white rounded-full shadow transition-transform " + (pushEnabled ? "translate-x-6" : "translate-x-0.5")} />
             </button>
           </div>
         )}
@@ -1343,12 +1343,12 @@ function PrepCard(props) {
             <KindChip event={a} short />
             {a.stage && <span className="text-xs text-gray-400">{a.stage}</span>}
           </div>
-          <h3 className="font-serif font-semibold text-gray-900 mt-1">{a.title}</h3>
+          <h3 className="font-semibold text-gray-900 mt-1">{a.title}</h3>
           <p className="text-xs text-gray-500">{a.date ? fmtDate(a.date) : "No date yet"}{a.location ? " · " + a.location : ""}</p>
         </div>
         <div className="text-right shrink-0">
           {a.date && d >= 0 ? (
-            <><div className={"font-serif text-2xl font-semibold leading-none " + (d <= 7 ? "text-red-700" : "text-gray-900")}>{d === 0 ? "Today" : d}</div>{d > 0 && <div className="text-xs text-gray-400">day{d !== 1 ? "s" : ""} to go</div>}</>
+            <><div className={"text-2xl font-semibold leading-none " + (d <= 7 ? "text-red-700" : "text-gray-900")}>{d === 0 ? "Today" : d}</div>{d > 0 && <div className="text-xs text-gray-400">day{d !== 1 ? "s" : ""} to go</div>}</>
           ) : (<Badge event={a} />)}
         </div>
       </div>
@@ -1529,7 +1529,7 @@ export function PrepPlanner(props) {
               </button>
             )}
             {sessions.length === 0 && practiced === 0 && (
-              <span className="text-xs text-gray-300 italic">No sessions yet</span>
+              <span className="text-xs text-gray-400">No sessions yet</span>
             )}
           </div>
         </div>
@@ -1538,7 +1538,7 @@ export function PrepPlanner(props) {
             <span className="text-lg shrink-0"></span>
             <div className="relative">
               <div className="absolute -left-1 top-1.5 w-2 h-2 bg-amber-50 border-l border-b border-amber-200 rotate-45 -ml-1.5" />
-              <p className="text-xs text-amber-800 italic relative z-10">{nudgeMsg}</p>
+              <p className="text-xs text-amber-800 relative z-10">{nudgeMsg}</p>
             </div>
           </div>
         )}
@@ -1547,7 +1547,7 @@ export function PrepPlanner(props) {
           {READINESS.map(function(r, ri) {
             var on = ex.readinessLevel === r;
             return (
-              <button key={r} onClick={function(){onSetReadiness(ex.key, r)}} aria-pressed={on} title={readinessWord(r, tpl)} className={"inline-flex items-baseline gap-1 px-2 py-1 border transition-colors " + (on ? "border-gray-900 bg-white" : "border-transparent text-gray-400 hover:border-gray-300")}>
+              <button key={r} onClick={function(){onSetReadiness(ex.key, r)}} aria-pressed={on} title={readinessWord(r, tpl)} className={"inline-flex items-baseline gap-1 px-2.5 py-1 rounded-full transition-colors " + (on ? "bg-indigo-100" : "text-gray-400 hover:bg-gray-100")}>
                 <span className={"dyn text-sm " + (on ? "text-indigo-600" : "")}>{DYNAMICS[ri]}</span>
                 {on && <span className="text-xs text-gray-700">{readinessWord(r, tpl)}</span>}
               </button>
@@ -2299,17 +2299,17 @@ export function ConductorChat(props) {
 
   return (
     <>
-      <div className="fixed bottom-5 right-5 z-40">
+      <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40">
         <button onClick={function(){setOpen(!open)}} className={"key " + (open ? "key-secondary" : "key-primary")} aria-expanded={open} aria-label={open ? "Close the coach" : "Ask " + coach.name}>
           {open ? "Close" : (<><Glyph name="hairpin" size={16} /> Ask {coach.name === "Coach" ? "the coach" : coach.name}</>)}
         </button>
       </div>
       {open && (<div className="fixed inset-0 z-30" onClick={function(){setOpen(false)}} />)}
       {open && (
-        <div className="fixed bottom-20 right-3 sm:right-5 z-40 w-[calc(100vw-1.5rem)] max-w-96 bg-white border-2 border-gray-900 shadow-2xl flex flex-col" style={{height: 500, maxHeight: "72vh"}} onClick={function(e){e.stopPropagation()}}>
-          <div className="bg-indigo-600 text-white px-4 py-3 flex items-center gap-3 border-b-2 border-gray-900">
+        <div className="fixed bottom-20 right-3 sm:right-5 z-40 w-[calc(100vw-1.5rem)] max-w-96 bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-2xl flex flex-col" style={{height: 500, maxHeight: "72vh"}} onClick={function(e){e.stopPropagation()}}>
+          <div className="bg-indigo-600 text-white px-4 py-3 flex items-center gap-3">
             <div className="flex-1">
-              <div className="font-serif font-bold text-base">{coach.name}</div>
+              <div className="font-bold text-base">{coach.name}</div>
               <div className="text-xs text-indigo-200">{loading ? "Thinking…" : "Your practice coach"}</div>
             </div>
             {messages.length > 0 && (<button onClick={function(){setMessages([])}} className="text-indigo-200 hover:text-white text-xs px-2 py-1 rounded hover:bg-white hover:bg-opacity-20 transition-colors" title="Start fresh">New chat</button>)}
@@ -3006,7 +3006,7 @@ export function FriendsTab(props) {
                       <p className="text-sm text-gray-600">{getFriendName(toId)}</p>
                       <p className="text-xs text-gray-400">Sent {timeAgo(s.created_at)}</p>
                     </div>
-                    <span className="text-xs text-gray-400 italic">Waiting...</span>
+                    <span className="text-xs text-gray-400">Waiting...</span>
                   </div>
                 );
               })}

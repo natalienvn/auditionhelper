@@ -7,7 +7,7 @@ export default {
   pick: "A competition",
   blurb: "Rounds, time limits, memory, and playing to a jury.",
   glyph: "accent",
-  color: "#9a6a12",
+  color: "#c27c0e",
   simple: false,
   words: { event: "competition", events: "competitions", item: "piece", items: "pieces" },
   sections: [

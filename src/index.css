@@ -1,287 +1,305 @@
 @import "tailwindcss";
 
 /*
- * Prova: the engraver's edition.
+ * Prova: clean, light and calm.
  *
- * The look is borrowed from printed music: cream score paper, black ink,
- * hairline rules and staff lines, a Didone display face like the title page
- * of an old edition, and one "cover" colour per prep, the way each publisher's
- * editions have their own cover. Panels are flat sheets with square corners
- * and a hard printed shadow, not floating rounded cards.
+ * One friendly sans (Plus Jakarta Sans), a soft warm-white page, white
+ * rounded panels that float on a faint shadow, pill buttons, and one accent
+ * colour per prep (--accent, set on <html> by the app).
  *
  * The screens are written with Tailwind's gray / indigo / purple scales, so
- * the theme re-maps those scales here: gray is ink on paper, indigo is the
- * current prep's cover colour (--accent, set on <html> by the app).
+ * the theme re-maps those here: gray is a soft neutral, indigo is the accent.
  */
 
 :root {
-  --accent: #7b1e2b;
-  --paper: #f5f0e4;
-  --sheet: #fffdf7;
-  --ink: #1b1915;
-  --rule: rgb(27 25 21 / 0.16);
+  --accent: #a3243b;
+  --paper: #f7f6f3;
+  --sheet: #ffffff;
+  --ink: #1c1b22;
+  --rule: rgb(28 27 34 / 0.08);
+  --lift: 0 1px 2px rgb(28 27 34 / 0.04), 0 10px 28px -14px rgb(28 27 34 / 0.14);
 }
 
 @theme {
-  --font-sans: "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif;
-  --font-serif: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
-  --font-mono: "Bodoni Moda", "Didot", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
-  /* Ink on paper */
-  --color-white: #fffdf7;
-  --color-gray-50: #f5f0e4;
-  --color-gray-100: #ece5d5;
-  --color-gray-200: #dcd3bf;
-  --color-gray-300: #c2b8a1;
-  --color-gray-400: #938a76;
-  --color-gray-500: #6e6657;
-  --color-gray-600: #524b3f;
-  --color-gray-700: #3b362d;
-  --color-gray-800: #27231d;
-  --color-gray-900: #1b1915;
-  --color-gray-950: #100e0b;
+  --color-white: #ffffff;
+  --color-gray-50: #f7f6f3;
+  --color-gray-100: #f0eeea;
+  --color-gray-200: #e6e3de;
+  --color-gray-300: #d3cfc9;
+  --color-gray-400: #a09ca0;
+  --color-gray-500: #77747b;
+  --color-gray-600: #5a5760;
+  --color-gray-700: #403e47;
+  --color-gray-800: #2b2a32;
+  --color-gray-900: #1c1b22;
+  --color-gray-950: #111016;
 
-  /* The prep's cover colour */
-  --color-indigo-50: color-mix(in oklab, var(--accent) 6%, #fffdf7);
-  --color-indigo-100: color-mix(in oklab, var(--accent) 13%, #fffdf7);
-  --color-indigo-200: color-mix(in oklab, var(--accent) 26%, #fffdf7);
-  --color-indigo-300: color-mix(in oklab, var(--accent) 45%, #fffdf7);
-  --color-indigo-400: color-mix(in oklab, var(--accent) 68%, #fffdf7);
-  --color-indigo-500: color-mix(in oklab, var(--accent) 86%, #fffdf7);
+  /* The prep's accent */
+  --color-indigo-50: color-mix(in oklab, var(--accent) 5%, #fff);
+  --color-indigo-100: color-mix(in oklab, var(--accent) 10%, #fff);
+  --color-indigo-200: color-mix(in oklab, var(--accent) 20%, #fff);
+  --color-indigo-300: color-mix(in oklab, var(--accent) 40%, #fff);
+  --color-indigo-400: color-mix(in oklab, var(--accent) 65%, #fff);
+  --color-indigo-500: color-mix(in oklab, var(--accent) 88%, #fff);
   --color-indigo-600: var(--accent);
-  --color-indigo-700: color-mix(in oklab, var(--accent) 86%, #000);
-  --color-indigo-800: color-mix(in oklab, var(--accent) 72%, #000);
-  --color-indigo-900: color-mix(in oklab, var(--accent) 58%, #000);
-  --color-indigo-950: color-mix(in oklab, var(--accent) 40%, #000);
+  --color-indigo-700: color-mix(in oklab, var(--accent) 88%, #000);
+  --color-indigo-800: color-mix(in oklab, var(--accent) 74%, #000);
+  --color-indigo-900: color-mix(in oklab, var(--accent) 60%, #000);
+  --color-indigo-950: color-mix(in oklab, var(--accent) 42%, #000);
 
-  /* Secondary: plain ink, so the cover colour is the only loud one */
-  --color-purple-50: #f1ecdf;
-  --color-purple-100: #e6dfcd;
-  --color-purple-200: #d3c9b2;
-  --color-purple-300: #aea48e;
-  --color-purple-400: #827968;
-  --color-purple-500: #5d5649;
-  --color-purple-600: #3b362d;
-  --color-purple-700: #27231d;
-  --color-purple-800: #1b1915;
-  --color-purple-900: #100e0b;
-  --color-violet-50: #f1ecdf;
-  --color-violet-100: #e6dfcd;
-  --color-violet-200: #d3c9b2;
-  --color-violet-600: #3b362d;
-  --color-violet-700: #27231d;
+  /* Secondary: quiet neutrals, so the accent is the only strong colour */
+  --color-purple-50: #f5f4f1;
+  --color-purple-100: #eceae6;
+  --color-purple-200: #dedbd6;
+  --color-purple-300: #bdb9bb;
+  --color-purple-400: #8f8b92;
+  --color-purple-500: #6a6770;
+  --color-purple-600: #403e47;
+  --color-purple-700: #2b2a32;
+  --color-purple-800: #1c1b22;
+  --color-purple-900: #111016;
+  --color-violet-50: #f5f4f1;
+  --color-violet-100: #eceae6;
+  --color-violet-200: #dedbd6;
+  --color-violet-600: #403e47;
+  --color-violet-700: #2b2a32;
 
-  /* Proof-reader's marks: muted so they sit on the paper */
-  --color-red-50: #f9ece6;
-  --color-red-100: #f3d9cf;
-  --color-red-200: #e8b9a9;
-  --color-red-400: #c9603f;
-  --color-red-500: #b8452a;
-  --color-red-600: #a23420;
-  --color-red-700: #862818;
-  --color-amber-50: #f8f0d9;
-  --color-amber-100: #f1e3ba;
-  --color-amber-200: #e4cd8b;
-  --color-amber-400: #c79b2e;
-  --color-amber-500: #b08422;
-  --color-amber-600: #8f6a18;
-  --color-amber-700: #735412;
-  --color-amber-800: #5a410e;
-  --color-emerald-50: #ebf1e6;
-  --color-emerald-100: #d9e5d0;
-  --color-emerald-200: #b9cfab;
-  --color-emerald-600: #3d6b45;
-  --color-emerald-700: #2f5637;
-  --color-emerald-800: #24432b;
-  --color-green-50: #ebf1e6;
-  --color-green-100: #d9e5d0;
-  --color-green-600: #3d6b45;
-  --color-green-700: #2f5637;
+  --color-red-50: #fdf1ef;
+  --color-red-100: #fbe1dd;
+  --color-red-200: #f6c3bc;
+  --color-red-400: #e5695b;
+  --color-red-500: #d94a3d;
+  --color-red-600: #c0362b;
+  --color-red-700: #9d2a22;
+  --color-amber-50: #fdf6e7;
+  --color-amber-100: #faeac6;
+  --color-amber-200: #f4d68f;
+  --color-amber-400: #e0a52b;
+  --color-amber-500: #c98a17;
+  --color-amber-600: #a56c10;
+  --color-amber-700: #82540f;
+  --color-amber-800: #66420e;
+  --color-emerald-50: #ecf7f1;
+  --color-emerald-100: #d6efe1;
+  --color-emerald-200: #aedfc5;
+  --color-emerald-600: #1f8a5b;
+  --color-emerald-700: #1a6f4a;
+  --color-emerald-800: #17583c;
+  --color-green-50: #ecf7f1;
+  --color-green-100: #d6efe1;
+  --color-green-600: #1f8a5b;
+  --color-green-700: #1a6f4a;
 
-  --color-brass-100: #f1e3ba;
-  --color-brass-300: #dcc078;
-  --color-brass-500: #b08422;
-  --color-brass-700: #735412;
+  --color-brass-100: #faeac6;
+  --color-brass-300: #f0cf7e;
+  --color-brass-500: #c98a17;
+  --color-brass-700: #82540f;
 
-  /* Square corners */
-  --radius-xs: 1px;
-  --radius-sm: 1px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 2px;
-  --radius-2xl: 3px;
-  --radius-3xl: 3px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
 
-  /* Printed, not floating: hard offset shadows */
-  --shadow-xs: none;
-  --shadow-sm: none;
-  --shadow: 2px 2px 0 rgb(27 25 21 / 0.1);
-  --shadow-md: 3px 3px 0 rgb(27 25 21 / 0.12);
-  --shadow-lg: 5px 5px 0 rgb(27 25 21 / 0.16);
-  --shadow-xl: 6px 6px 0 rgb(27 25 21 / 0.18);
-  --shadow-2xl: 8px 8px 0 rgb(27 25 21 / 0.2);
+  --shadow-xs: 0 1px 2px rgb(28 27 34 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(28 27 34 / 0.05);
+  --shadow: 0 1px 2px rgb(28 27 34 / 0.04), 0 6px 16px -10px rgb(28 27 34 / 0.12);
+  --shadow-md: 0 1px 2px rgb(28 27 34 / 0.04), 0 10px 28px -14px rgb(28 27 34 / 0.16);
+  --shadow-lg: 0 2px 4px rgb(28 27 34 / 0.04), 0 18px 40px -18px rgb(28 27 34 / 0.22);
+  --shadow-xl: 0 2px 6px rgb(28 27 34 / 0.05), 0 28px 60px -24px rgb(28 27 34 / 0.28);
+  --shadow-2xl: 0 4px 10px rgb(28 27 34 / 0.06), 0 40px 80px -30px rgb(28 27 34 / 0.34);
 }
 
 @layer base {
   html {
     background-color: var(--paper);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     min-height: 100vh;
     background-color: var(--paper);
-    /* paper grain: two faint crossed hatches */
-    background-image:
-      repeating-linear-gradient(0deg, rgb(27 25 21 / 0.018) 0 1px, transparent 1px 3px),
-      repeating-linear-gradient(90deg, rgb(27 25 21 / 0.012) 0 1px, transparent 1px 4px);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 17px;
+    font-size: 16px;
+    line-height: 1.55;
   }
 
   h1, h2, h3 {
-    font-family: var(--font-serif);
-    font-optical-sizing: auto;
-    letter-spacing: -0.005em;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.022em;
+    line-height: 1.15;
   }
 
   ::selection {
-    background: var(--accent);
-    color: #fffdf7;
+    background: color-mix(in oklab, var(--accent) 22%, #fff);
   }
 
   button, [role="button"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
 
   input, select, textarea { font-family: var(--font-sans); }
-  input[type="checkbox"] { accent-color: var(--accent); }
+  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid color-mix(in oklab, var(--accent) 60%, #fff);
     outline-offset: 2px;
+    border-radius: 8px;
   }
 }
 
-/* ── Pieces of the edition ─────────────────────────────── */
+/* ── Building blocks ───────────────────────────────────── */
 
-/* A sheet: flat panel, ink hairline, printed shadow */
+/* A panel: white, rounded, lifted on a soft shadow */
 .sheet {
   background: var(--sheet);
   border: 1px solid var(--rule);
-  border-top: 2px solid var(--ink);
-  border-radius: 0;
-  box-shadow: 3px 3px 0 rgb(27 25 21 / 0.07);
+  border-radius: 20px;
+  box-shadow: var(--lift);
 }
 
-/* Five-line staff, used as a rule under titles */
+/* A quiet divider under titles */
 .staff {
-  height: 17px;
-  background-image: repeating-linear-gradient(to bottom, var(--ink) 0 1px, transparent 1px 4px);
-  background-size: 100% 17px;
-  background-repeat: no-repeat;
-  opacity: 0.55;
+  height: 1px;
+  background: var(--rule);
 }
-.staff-accent { opacity: 1; background-image: repeating-linear-gradient(to bottom, var(--accent) 0 1px, transparent 1px 4px); }
+.staff-accent {
+  height: 4px;
+  width: 44px;
+  border-radius: 999px;
+  background: var(--accent);
+}
 
-/* Small caps label, like the instrument names down the side of a score */
+/* Small label */
 .caps {
-  font-family: var(--font-sans);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-/* Dynamics: bold italic Didone, as engraved */
+/* Readiness as dynamics (pp … ff) */
 .dyn {
-  font-family: var(--font-serif);
   font-style: italic;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
 
-/* Tempo-marking style for asides */
+/* Asides */
 .tempo {
-  font-family: var(--font-serif);
-  font-style: italic;
   font-weight: 500;
+  color: var(--color-gray-500);
 }
 
-/* Stamped tag */
+/* Tags: soft tinted pills */
 .tag {
   display: inline-flex;
   align-items: center;
-  gap: 0.3em;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  gap: 0.35em;
+  font-size: 0.72rem;
+  font-weight: 600;
   line-height: 1;
-  padding: 0.32em 0.5em 0.28em;
-  border: 1px solid currentColor;
-  border-radius: 1px;
+  padding: 0.42em 0.75em;
+  border-radius: 999px;
   white-space: nowrap;
+  background: var(--color-gray-100);
+  color: var(--color-gray-700);
 }
-.tag-fill { color: var(--sheet); background: var(--accent); border-color: var(--accent); }
-.tag-active { color: var(--accent); }
-.tag-progress { color: var(--ink); background: #f1e3ba; border-color: #b08422; }
-.tag-done { color: #524b3f; }
-.tag-positive { color: #2f5637; background: #ebf1e6; }
-.tag-muted { color: #938a76; border-style: dashed; }
+.tag-fill { color: #fff; background: var(--accent); }
+.tag-active { color: var(--color-indigo-700); background: var(--color-indigo-100); }
+.tag-progress { color: #82540f; background: #faeac6; }
+.tag-done { color: var(--color-gray-600); background: var(--color-gray-100); }
+.tag-positive { color: #1a6f4a; background: #d6efe1; }
+.tag-muted { color: var(--color-gray-500); background: var(--color-gray-100); }
 
-/* Buttons: letterpress keys. Ink outline, hard shadow that the key presses into. */
+/* Buttons: pills */
 .key {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4em;
+  gap: 0.45em;
   font-family: var(--font-sans);
-  font-size: 0.78rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  line-height: 1.1;
-  padding: 0.7em 1.15em 0.62em;
-  border: 1.5px solid var(--ink);
-  border-radius: 1px;
-  transition: transform 0.08s, box-shadow 0.08s, background-color 0.12s;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  padding: 0.68em 1.25em;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
-.key:disabled { opacity: 0.35; }
-.key-primary { background: var(--accent); color: var(--sheet); box-shadow: 3px 3px 0 var(--ink); }
-.key-primary:not(:disabled):hover { transform: translate(1px, 1px); box-shadow: 2px 2px 0 var(--ink); }
-.key-primary:not(:disabled):active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
-.key-secondary { background: var(--sheet); color: var(--ink); box-shadow: 2px 2px 0 rgb(27 25 21 / 0.25); }
-.key-secondary:not(:disabled):hover { background: var(--color-gray-100); }
-.key-secondary:not(:disabled):active { transform: translate(2px, 2px); box-shadow: none; }
-.key-ghost, .key-danger { border-color: transparent; padding-left: 0.7em; padding-right: 0.7em; }
+.key:disabled { opacity: 0.4; }
+.key:not(:disabled):active { transform: scale(0.97); }
+.key-primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 1px 2px rgb(28 27 34 / 0.1), 0 8px 18px -8px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.key-primary:not(:disabled):hover { background: var(--color-indigo-700); }
+.key-secondary { background: #fff; color: var(--ink); border-color: var(--color-gray-200); box-shadow: 0 1px 2px rgb(28 27 34 / 0.04); }
+.key-secondary:not(:disabled):hover { background: var(--color-gray-50); border-color: var(--color-gray-300); }
+.key-ghost, .key-danger { padding-left: 0.9em; padding-right: 0.9em; }
 .key-ghost { color: var(--color-gray-600); }
-.key-ghost:not(:disabled):hover { color: var(--ink); border-bottom-color: var(--ink); }
-.key-danger { color: #a23420; }
-.key-danger:not(:disabled):hover { border-bottom-color: #a23420; }
+.key-ghost:not(:disabled):hover { color: var(--ink); background: var(--color-gray-100); }
+.key-danger { color: #c0362b; }
+.key-danger:not(:disabled):hover { background: #fdf1ef; }
 
-/* Fields: ruled like manuscript paper */
+/* Fields */
 .field {
   width: 100%;
-  background: var(--sheet);
-  border: 1px solid rgb(27 25 21 / 0.3);
-  border-bottom: 2px solid var(--ink);
-  border-radius: 0;
-  padding: 0.5em 0.65em;
+  background: #fff;
+  border: 1px solid var(--color-gray-200);
+  border-radius: 12px;
+  padding: 0.62em 0.85em;
   font-size: 0.95rem;
   color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.field::placeholder { color: var(--color-gray-400); font-style: italic; }
-.field:focus { outline: none; border-bottom-color: var(--accent); box-shadow: 0 3px 0 var(--accent); }
+.field::placeholder { color: var(--color-gray-400); }
+.field:hover { border-color: var(--color-gray-300); }
+.field:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 14%, transparent);
+}
 
-/* Text pills written with rounded-full become square stamps; circles (avatars, dots) keep their shape. */
-.rounded-full[class*="px-"] { border-radius: 1px; }
+/* Filter chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.38em 0.95em;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--color-gray-200);
+  color: var(--color-gray-700);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.chip:hover { border-color: var(--color-gray-300); }
+.chip-on, .chip-on:hover { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 
-/* Barline: a thin and a thick rule, the way a piece ends */
-.barline { display: flex; gap: 3px; align-items: stretch; }
-.barline::before { content: ""; width: 1px; background: var(--ink); }
-.barline::after { content: ""; width: 4px; background: var(--ink); }
+/* Plain "rounded" corners match the rest */
+.rounded { border-radius: 10px; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+main > * { animation: rise 0.28s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  main > * { animation: none; }
+  .key { transition: none; }
+}
 
 @layer utilities {
   .no-scrollbar { scrollbar-width: none; }
