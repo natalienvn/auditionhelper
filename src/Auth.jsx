@@ -38,7 +38,7 @@ export default function Auth() {
         <div className="text-center space-y-3">
           <ProvaMark size={56} className="mx-auto" />
           <h1 className="text-4xl font-semibold text-gray-900">Prova</h1>
-          <p className="font-serif italic text-gray-500">Prepare for the audition, one run-through at a time.</p>
+          <p className="font-serif italic text-gray-500">Prepare for every performance, one run-through at a time.</p>
         </div>
       <div className="bg-white border border-gray-200/70 rounded-3xl p-8 shadow-md space-y-6">
         <p className="text-sm font-medium text-gray-700 text-center">{isSignUp ? "Create your account" : "Sign in to continue"}</p>

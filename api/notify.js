@@ -21,6 +21,31 @@ function daysUntil(dateStr) {
   return Math.ceil((target - today) / 86400000);
 }
 
+var TYPE_NOUNS = {
+  orchestral: "audition",
+  school: "audition",
+  dma: "audition",
+  jury: "jury",
+  competition: "competition",
+  recital: "recital",
+};
+
+// The word for this kind of performance, using the person's own label for "other".
+function performanceNoun(meta) {
+  if (meta.type === "other") return (meta.customLabel || "performance").toLowerCase();
+  return TYPE_NOUNS[meta.type] || "audition";
+}
+
+var DEADLINE_LABELS = {
+  resumeDue: "Résumé / application due",
+  applicationDue: "Application due",
+  prescreenDue: "Pre-screening due",
+  recordingDue: "Recording due",
+  repSheetDue: "Rep sheet due",
+  hearingDate: "Recital hearing",
+  programNotesDue: "Program notes due",
+};
+
 export default async function handler(req, res) {
   // Verify cron secret or allow manual trigger
   var authHeader = req.headers["authorization"];
@@ -65,71 +90,61 @@ export default async function handler(req, res) {
     // Get user's settings for milestones
     var { data: settingsRow } = await supabase.from("user_settings").select("settings").eq("user_id", userId).maybeSingle();
     var settings = (settingsRow && settingsRow.settings) || {};
-    var milestoneComplete = settings.milestoneComplete || {};
-    var defaultMilestones = [
-      { daysOut: 21, label: "Play excerpts for a friend/colleague" },
-      { daysOut: 14, label: "Full run-through for someone" },
-      { daysOut: 7, label: "Mock audition (simulate real conditions)" },
-      { daysOut: 3, label: "Final dress run-through" },
-    ];
-    var milestones = settings.runThroughMilestones || defaultMilestones;
+    var meta = settings.performanceMeta || {};
+    var milestonesList = settings.milestonesList || [];
+    var byId = {};
 
     var notifications = [];
 
-    // Check for auditions coming up soon
+    // Reminders for upcoming performances, worded for the kind of performance
     auditions.forEach(function (a) {
+      byId[a.id] = a;
       if (a.status !== "Preparing") return;
-      if (!a.date) return;
-      var days = daysUntil(a.date);
-
-      // Audition reminders: 7 days, 3 days, 1 day, day-of
+      var m = meta[a.id] || {};
+      var noun = performanceNoun(m);
       var shortName = a.short_name || a.orchestra;
-      if (days === 7) {
-        notifications.push({
-          title: "📅 1 week until audition",
-          body: shortName + " audition is in 7 days!",
-          tag: "aud-7-" + a.id,
-        });
-      } else if (days === 3) {
-        notifications.push({
-          title: "📅 3 days until audition",
-          body: shortName + " audition is in 3 days!",
-          tag: "aud-3-" + a.id,
-        });
-      } else if (days === 1) {
-        notifications.push({
-          title: "📅 Audition tomorrow!",
-          body: shortName + " audition is tomorrow. You've got this! 💪",
-          tag: "aud-1-" + a.id,
-        });
-      } else if (days === 0) {
-        notifications.push({
-          title: "🎵 Audition day!",
-          body: "Today is your " + shortName + " audition. Break a leg! 🎶",
-          tag: "aud-0-" + a.id,
-        });
+
+      if (a.date) {
+        var days = daysUntil(a.date);
+        if (days === 7) {
+          notifications.push({ title: "📅 1 week until your " + noun, body: shortName + " is in 7 days!", tag: "aud-7-" + a.id });
+        } else if (days === 3) {
+          notifications.push({ title: "📅 3 days until your " + noun, body: shortName + " is in 3 days!", tag: "aud-3-" + a.id });
+        } else if (days === 1) {
+          notifications.push({ title: "📅 Your " + noun + " is tomorrow!", body: shortName + " is tomorrow. You've got this! 💪", tag: "aud-1-" + a.id });
+        } else if (days === 0) {
+          notifications.push({ title: "🎵 It's " + noun + " day!", body: "Today is " + shortName + ". Break a leg! 🎶", tag: "aud-0-" + a.id });
+        }
       }
 
-      // Check milestones due today or overdue by 1 day
-      milestones.forEach(function (m) {
-        var mKey = a.id + "::" + m.label;
-        if (milestoneComplete[mKey]) return;
-        var targetDate = new Date(a.date + "T12:00:00");
-        targetDate.setDate(targetDate.getDate() - m.daysOut);
-        var mlDays = daysUntil(localDateStr(targetDate));
-        if (mlDays === 0) {
+      // Type-specific deadlines (application due, recording due, hearing...)
+      var details = m.details || {};
+      Object.keys(DEADLINE_LABELS).forEach(function (key) {
+        if (!details[key]) return;
+        var dd = daysUntil(details[key]);
+        if (dd === 7 || dd === 1 || dd === 0) {
           notifications.push({
-            title: "🎯 Milestone today",
-            body: shortName + ": " + m.label,
-            tag: "ml-" + mKey,
-          });
-        } else if (mlDays === -1) {
-          notifications.push({
-            title: "⚠️ Milestone overdue",
-            body: shortName + ": " + m.label + " (was due yesterday)",
-            tag: "ml-overdue-" + mKey,
+            title: "🗓️ " + DEADLINE_LABELS[key] + (dd === 0 ? " today" : dd === 1 ? " tomorrow" : " in 7 days"),
+            body: shortName,
+            tag: "dl-" + key + "-" + dd + "-" + a.id,
           });
         }
+      });
+    });
+
+    // Milestones from the Milestones tab: due today, or overdue by a day
+    milestonesList.forEach(function (ml) {
+      if (ml.completed || !ml.date) return;
+      var mlDays = daysUntil(ml.date);
+      if (mlDays !== 0 && mlDays !== -1) return;
+      var names = (ml.auditionIds || [])
+        .map(function (id) { return byId[id] ? byId[id].short_name || byId[id].orchestra : ""; })
+        .filter(Boolean)
+        .join(", ");
+      notifications.push({
+        title: mlDays === 0 ? "🎯 Milestone today" : "⚠️ Milestone overdue",
+        body: (names ? names + ": " : "") + ml.label + (mlDays === -1 ? " (was due yesterday)" : ""),
+        tag: (mlDays === 0 ? "ml-" : "ml-overdue-") + ml.id,
       });
     });
 
