@@ -21,22 +21,12 @@ function daysUntil(dateStr) {
   return Math.ceil((target - today) / 86400000);
 }
 
-var TYPE_NOUNS = {
-  orchestral: "audition",
-  school: "audition",
-  dma: "audition",
-  jury: "jury",
-  competition: "competition",
-  recital: "recital",
-};
-
-// The word for this kind of performance, using the person's own label for "other".
-function performanceNoun(meta) {
-  if (meta.type === "other") return (meta.customLabel || "performance").toLowerCase();
-  return TYPE_NOUNS[meta.type] || "audition";
-}
-
-var DEADLINE_LABELS = {
+// Each event's entry in settings.performanceMeta carries the word for that
+// kind of event ("audition", "recital", "festival"...) and its dated
+// deadlines, written there by the app from the event's template. Entries
+// saved before that used these.
+var LEGACY_NOUNS = { orchestral: "audition", school: "audition", dma: "audition", jury: "jury", competition: "competition", recital: "recital" };
+var LEGACY_DEADLINES = {
   resumeDue: "Résumé / application due",
   applicationDue: "Application due",
   prescreenDue: "Pre-screening due",
@@ -45,6 +35,18 @@ var DEADLINE_LABELS = {
   hearingDate: "Recital hearing",
   programNotesDue: "Program notes due",
 };
+
+function eventNoun(meta) {
+  if (meta.noun) return meta.noun;
+  if (meta.type === "other") return (meta.customLabel || "performance").toLowerCase();
+  return LEGACY_NOUNS[meta.type] || "audition";
+}
+
+function eventDeadlines(meta) {
+  if (meta.deadlines) return meta.deadlines;
+  var details = meta.details || {};
+  return Object.keys(LEGACY_DEADLINES).filter(function (k) { return details[k]; }).map(function (k) { return { label: LEGACY_DEADLINES[k], date: details[k] }; });
+}
 
 export default async function handler(req, res) {
   // Verify cron secret or allow manual trigger
@@ -101,7 +103,7 @@ export default async function handler(req, res) {
       byId[a.id] = a;
       if (a.status !== "Preparing") return;
       var m = meta[a.id] || {};
-      var noun = performanceNoun(m);
+      var noun = eventNoun(m);
       var shortName = a.short_name || a.orchestra;
 
       if (a.date) {
@@ -117,16 +119,14 @@ export default async function handler(req, res) {
         }
       }
 
-      // Type-specific deadlines (application due, recording due, hearing...)
-      var details = m.details || {};
-      Object.keys(DEADLINE_LABELS).forEach(function (key) {
-        if (!details[key]) return;
-        var dd = daysUntil(details[key]);
+      // Deadlines for this event (application due, recording due, hearing...)
+      eventDeadlines(m).forEach(function (dl, i) {
+        var dd = daysUntil(dl.date);
         if (dd === 7 || dd === 1 || dd === 0) {
           notifications.push({
-            title: "🗓️ " + DEADLINE_LABELS[key] + (dd === 0 ? " today" : dd === 1 ? " tomorrow" : " in 7 days"),
+            title: "🗓️ " + dl.label + (dd === 0 ? " today" : dd === 1 ? " tomorrow" : " in 7 days"),
             body: shortName,
-            tag: "dl-" + key + "-" + dd + "-" + a.id,
+            tag: "dl-" + i + "-" + dd + "-" + a.id,
           });
         }
       });

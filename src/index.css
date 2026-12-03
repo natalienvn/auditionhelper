@@ -1,122 +1,307 @@
 @import "tailwindcss";
 
 /*
- * Prova theme
- * Warm ivory paper, ink neutrals, a deep bordeaux primary and a brass accent.
- * The existing UI uses Tailwind's gray / indigo / purple scales throughout,
- * so we re-map those scales here to restyle the whole app in one place.
+ * Prova: clean, light and calm.
+ *
+ * One friendly sans (Plus Jakarta Sans), a soft warm-white page, white
+ * rounded panels that float on a faint shadow, pill buttons, and one accent
+ * colour per prep (--accent, set on <html> by the app).
+ *
+ * The screens are written with Tailwind's gray / indigo / purple scales, so
+ * the theme re-maps those here: gray is a soft neutral, indigo is the accent.
  */
+
+:root {
+  --accent: #a3243b;
+  --paper: #f7f6f3;
+  --sheet: #ffffff;
+  --ink: #1c1b22;
+  --rule: rgb(28 27 34 / 0.08);
+  --lift: 0 1px 2px rgb(28 27 34 / 0.04), 0 10px 28px -14px rgb(28 27 34 / 0.14);
+}
+
 @theme {
-  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
-  /* Neutrals: warm ink on paper */
-  --color-gray-50: #faf7f2;
-  --color-gray-100: #f3eee6;
-  --color-gray-200: #e6dfd3;
-  --color-gray-300: #d3cabb;
-  --color-gray-400: #a39a8c;
-  --color-gray-500: #7a7166;
-  --color-gray-600: #5d554b;
-  --color-gray-700: #463f38;
-  --color-gray-800: #2e2924;
-  --color-gray-900: #1f1b17;
-  --color-gray-950: #14110e;
+  --color-white: #ffffff;
+  --color-gray-50: #f7f6f3;
+  --color-gray-100: #f0eeea;
+  --color-gray-200: #e6e3de;
+  --color-gray-300: #d3cfc9;
+  --color-gray-400: #a09ca0;
+  --color-gray-500: #77747b;
+  --color-gray-600: #5a5760;
+  --color-gray-700: #403e47;
+  --color-gray-800: #2b2a32;
+  --color-gray-900: #1c1b22;
+  --color-gray-950: #111016;
 
-  /* Primary: bordeaux (concert-hall velvet) */
-  --color-indigo-50: #fbf4f3;
-  --color-indigo-100: #f5e4e3;
-  --color-indigo-200: #eac7c7;
-  --color-indigo-300: #d9a0a2;
-  --color-indigo-400: #c26f74;
-  --color-indigo-500: #a64b52;
-  --color-indigo-600: #8a2f3a;
-  --color-indigo-700: #72252f;
-  --color-indigo-800: #5c1f28;
-  --color-indigo-900: #4a1b22;
-  --color-indigo-950: #2b0c11;
+  /* The prep's accent */
+  --color-indigo-50: color-mix(in oklab, var(--accent) 5%, #fff);
+  --color-indigo-100: color-mix(in oklab, var(--accent) 10%, #fff);
+  --color-indigo-200: color-mix(in oklab, var(--accent) 20%, #fff);
+  --color-indigo-300: color-mix(in oklab, var(--accent) 40%, #fff);
+  --color-indigo-400: color-mix(in oklab, var(--accent) 65%, #fff);
+  --color-indigo-500: color-mix(in oklab, var(--accent) 88%, #fff);
+  --color-indigo-600: var(--accent);
+  --color-indigo-700: color-mix(in oklab, var(--accent) 88%, #000);
+  --color-indigo-800: color-mix(in oklab, var(--accent) 74%, #000);
+  --color-indigo-900: color-mix(in oklab, var(--accent) 60%, #000);
+  --color-indigo-950: color-mix(in oklab, var(--accent) 42%, #000);
 
-  /* Secondary (DMA, etc.): deep ink-teal */
-  --color-purple-50: #f0f6f6;
-  --color-purple-100: #dcebec;
-  --color-purple-200: #bcd8db;
-  --color-purple-300: #8fbcc1;
-  --color-purple-400: #5f99a0;
-  --color-purple-500: #437d85;
-  --color-purple-600: #35656d;
-  --color-purple-700: #2d525a;
-  --color-purple-800: #29444b;
-  --color-purple-900: #253a40;
-  --color-purple-950: #13232a;
+  /* Secondary: quiet neutrals, so the accent is the only strong colour */
+  --color-purple-50: #f5f4f1;
+  --color-purple-100: #eceae6;
+  --color-purple-200: #dedbd6;
+  --color-purple-300: #bdb9bb;
+  --color-purple-400: #8f8b92;
+  --color-purple-500: #6a6770;
+  --color-purple-600: #403e47;
+  --color-purple-700: #2b2a32;
+  --color-purple-800: #1c1b22;
+  --color-purple-900: #111016;
+  --color-violet-50: #f5f4f1;
+  --color-violet-100: #eceae6;
+  --color-violet-200: #dedbd6;
+  --color-violet-600: #403e47;
+  --color-violet-700: #2b2a32;
 
-  --color-violet-50: var(--color-purple-50);
-  --color-violet-100: var(--color-purple-100);
-  --color-violet-200: var(--color-purple-200);
-  --color-violet-300: var(--color-purple-300);
-  --color-violet-400: var(--color-purple-400);
-  --color-violet-500: var(--color-purple-500);
-  --color-violet-600: var(--color-purple-600);
-  --color-violet-700: var(--color-purple-700);
-  --color-violet-800: var(--color-purple-800);
-  --color-violet-900: var(--color-purple-900);
+  --color-red-50: #fdf1ef;
+  --color-red-100: #fbe1dd;
+  --color-red-200: #f6c3bc;
+  --color-red-400: #e5695b;
+  --color-red-500: #d94a3d;
+  --color-red-600: #c0362b;
+  --color-red-700: #9d2a22;
+  --color-amber-50: #fdf6e7;
+  --color-amber-100: #faeac6;
+  --color-amber-200: #f4d68f;
+  --color-amber-400: #e0a52b;
+  --color-amber-500: #c98a17;
+  --color-amber-600: #a56c10;
+  --color-amber-700: #82540f;
+  --color-amber-800: #66420e;
+  --color-emerald-50: #ecf7f1;
+  --color-emerald-100: #d6efe1;
+  --color-emerald-200: #aedfc5;
+  --color-emerald-600: #1f8a5b;
+  --color-emerald-700: #1a6f4a;
+  --color-emerald-800: #17583c;
+  --color-green-50: #ecf7f1;
+  --color-green-100: #d6efe1;
+  --color-green-600: #1f8a5b;
+  --color-green-700: #1a6f4a;
 
-  /* Brass accent */
-  --color-brass-100: #f6ecd4;
-  --color-brass-300: #e2c47f;
-  --color-brass-500: #c49a3c;
-  --color-brass-700: #8c6a22;
+  --color-brass-100: #faeac6;
+  --color-brass-300: #f0cf7e;
+  --color-brass-500: #c98a17;
+  --color-brass-700: #82540f;
 
-  /* Softer, warmer shadows */
-  --shadow-sm: 0 1px 2px rgb(60 40 30 / 0.05), 0 1px 3px rgb(60 40 30 / 0.04);
-  --shadow: 0 2px 6px rgb(60 40 30 / 0.06), 0 1px 2px rgb(60 40 30 / 0.04);
-  --shadow-md: 0 6px 16px rgb(60 40 30 / 0.08), 0 2px 4px rgb(60 40 30 / 0.04);
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+
+  --shadow-xs: 0 1px 2px rgb(28 27 34 / 0.04);
+  --shadow-sm: 0 1px 2px rgb(28 27 34 / 0.05);
+  --shadow: 0 1px 2px rgb(28 27 34 / 0.04), 0 6px 16px -10px rgb(28 27 34 / 0.12);
+  --shadow-md: 0 1px 2px rgb(28 27 34 / 0.04), 0 10px 28px -14px rgb(28 27 34 / 0.16);
+  --shadow-lg: 0 2px 4px rgb(28 27 34 / 0.04), 0 18px 40px -18px rgb(28 27 34 / 0.22);
+  --shadow-xl: 0 2px 6px rgb(28 27 34 / 0.05), 0 28px 60px -24px rgb(28 27 34 / 0.28);
+  --shadow-2xl: 0 4px 10px rgb(28 27 34 / 0.06), 0 40px 80px -30px rgb(28 27 34 / 0.34);
 }
 
 @layer base {
   html {
-    background-color: var(--color-gray-50);
+    background-color: var(--paper);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     min-height: 100vh;
-    background-color: var(--color-gray-50);
-    background-image:
-      radial-gradient(1200px 500px at 10% -10%, rgb(138 47 58 / 0.06), transparent 60%),
-      radial-gradient(900px 400px at 110% 0%, rgb(196 154 60 / 0.08), transparent 60%);
-    background-repeat: no-repeat;
-    color: var(--color-gray-800);
+    background-color: var(--paper);
+    color: var(--ink);
     font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
   }
 
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-serif);
-    font-optical-sizing: auto;
-    letter-spacing: -0.01em;
+  h1, h2, h3 {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    letter-spacing: -0.022em;
+    line-height: 1.15;
   }
 
   ::selection {
-    background: var(--color-indigo-100);
-    color: var(--color-indigo-900);
+    background: color-mix(in oklab, var(--accent) 22%, #fff);
   }
 
-  button,
-  [role="button"] {
-    cursor: pointer;
-  }
+  button, [role="button"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
 
-  button:disabled {
-    cursor: not-allowed;
+  input, select, textarea { font-family: var(--font-sans); }
+  input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--accent) 60%, #fff);
+    outline-offset: 2px;
+    border-radius: 8px;
   }
 }
 
+/* ── Building blocks ───────────────────────────────────── */
+
+/* A panel: white, rounded, lifted on a soft shadow */
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  box-shadow: var(--lift);
+}
+
+/* A quiet divider under titles */
+.staff {
+  height: 1px;
+  background: var(--rule);
+}
+.staff-accent {
+  height: 4px;
+  width: 44px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* Small label */
+.caps {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Readiness as dynamics (pp … ff) */
+.dyn {
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+/* Asides */
+.tempo {
+  font-weight: 500;
+  color: var(--color-gray-500);
+}
+
+/* Tags: soft tinted pills */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.42em 0.75em;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--color-gray-100);
+  color: var(--color-gray-700);
+}
+.tag-fill { color: #fff; background: var(--accent); }
+.tag-active { color: var(--color-indigo-700); background: var(--color-indigo-100); }
+.tag-progress { color: #82540f; background: #faeac6; }
+.tag-done { color: var(--color-gray-600); background: var(--color-gray-100); }
+.tag-positive { color: #1a6f4a; background: #d6efe1; }
+.tag-muted { color: var(--color-gray-500); background: var(--color-gray-100); }
+
+/* Buttons: pills */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  padding: 0.68em 1.25em;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.key:disabled { opacity: 0.4; }
+.key:not(:disabled):active { transform: scale(0.97); }
+.key-primary {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 1px 2px rgb(28 27 34 / 0.1), 0 8px 18px -8px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.key-primary:not(:disabled):hover { background: var(--color-indigo-700); }
+.key-secondary { background: #fff; color: var(--ink); border-color: var(--color-gray-200); box-shadow: 0 1px 2px rgb(28 27 34 / 0.04); }
+.key-secondary:not(:disabled):hover { background: var(--color-gray-50); border-color: var(--color-gray-300); }
+.key-ghost, .key-danger { padding-left: 0.9em; padding-right: 0.9em; }
+.key-ghost { color: var(--color-gray-600); }
+.key-ghost:not(:disabled):hover { color: var(--ink); background: var(--color-gray-100); }
+.key-danger { color: #c0362b; }
+.key-danger:not(:disabled):hover { background: #fdf1ef; }
+
+/* Fields */
+.field {
+  width: 100%;
+  background: #fff;
+  border: 1px solid var(--color-gray-200);
+  border-radius: 12px;
+  padding: 0.62em 0.85em;
+  font-size: 0.95rem;
+  color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field::placeholder { color: var(--color-gray-400); }
+.field:hover { border-color: var(--color-gray-300); }
+.field:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 14%, transparent);
+}
+
+/* Filter chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.38em 0.95em;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--color-gray-200);
+  color: var(--color-gray-700);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.chip:hover { border-color: var(--color-gray-300); }
+.chip-on, .chip-on:hover { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+/* Plain "rounded" corners match the rest */
+.rounded { border-radius: 10px; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+main > * { animation: rise 0.28s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  main > * { animation: none; }
+  .key { transition: none; }
+}
+
 @layer utilities {
-  .no-scrollbar {
-    scrollbar-width: none;
-  }
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }

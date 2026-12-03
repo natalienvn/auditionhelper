@@ -1,90 +1,161 @@
-import { supabase } from "./supabaseClient";
+// Storage adapter.
+//
+// The app works with a generic model: events, each holding items, plus a
+// practice log, readiness levels and settings. This file is the only place
+// that knows how that model is laid out in Supabase, where the tables and
+// columns keep the names they were given when Prova only tracked orchestral
+// auditions. Keeping the stored shape unchanged means older builds of the app
+// can still read everything written here.
 
-// ── Auditions ──────────────────────────────────────────
+import { supabase } from "../supabaseClient";
 
-export async function fetchAuditions() {
-  var { data, error } = await supabase
-    .from("auditions")
-    .select("*")
-    .order("created_at", { ascending: true });
-  if (error) throw error;
-  return (data || []).map(function(row) {
-    var rawDate = row.date || "";
-    if (rawDate.length > 10) {
-      var dt = new Date(rawDate);
-      rawDate = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
-    }
-    return {
-      id: row.id,
-      orchestra: row.orchestra || "",
-      shortName: row.short_name || "",
-      date: rawDate,
-      location: row.location || "",
-      status: row.status || "Preparing",
-      round: row.round || "",
-      notes: row.notes || "",
-      excerpts: row.excerpts || [],
-    };
-  });
+function dateOnly(raw) {
+  raw = raw || "";
+  if (raw.length > 10) {
+    var dt = new Date(raw);
+    raw = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+  }
+  return raw;
 }
 
-export async function upsertAudition(userId, a) {
+// ── Phases ─────────────────────────────────────────────
+// The events table's status column only ever held four values.
+var COLUMN_OF_PHASE = { active: "Preparing", done: "Auditioned", success: "Won", withdrawn: "Withdrew" };
+var PHASE_OF_COLUMN = { Preparing: "active", Auditioned: "done", Won: "success", Withdrew: "withdrawn" };
+// Rows saved before events had kinds were all of this kind.
+var LEGACY_KIND = "orchestral";
+var KIND_RENAMES = { dma: "school" };
+
+// ── Settings ───────────────────────────────────────────
+// A few settings keys are stored under their original names.
+export function settingsFromStore(s) {
+  if (!s) return null;
+  var out = { ...s };
+  if (out.excerptTimerMins !== undefined) { out.itemTimerMins = out.excerptTimerMins; delete out.excerptTimerMins; }
+  var meta = {};
+  Object.keys(s.performanceMeta || {}).forEach(function (id) {
+    var m = s.performanceMeta[id] || {};
+    var entry = { ...m, kind: KIND_RENAMES[m.type] || m.type || LEGACY_KIND };
+    delete entry.type;
+    meta[id] = entry;
+  });
+  out.eventMeta = meta;
+  delete out.performanceMeta;
+  out.milestonesList = (s.milestonesList || []).map(function (m) {
+    var e = { ...m, eventIds: m.auditionIds || [] };
+    delete e.auditionIds;
+    return e;
+  });
+  return out;
+}
+
+export function settingsToStore(s) {
+  var out = { ...s };
+  if (out.itemTimerMins !== undefined) { out.excerptTimerMins = out.itemTimerMins; delete out.itemTimerMins; }
+  var meta = {};
+  Object.keys(s.eventMeta || {}).forEach(function (id) {
+    var m = s.eventMeta[id] || {};
+    var entry = { ...m, type: m.kind };
+    delete entry.kind;
+    meta[id] = entry;
+  });
+  out.performanceMeta = meta;
+  delete out.eventMeta;
+  out.milestonesList = (s.milestonesList || []).map(function (m) {
+    var e = { ...m, auditionIds: m.eventIds || [] };
+    delete e.eventIds;
+    return e;
+  });
+  return out;
+}
+
+export async function fetchSettings() {
+  var { data, error } = await supabase.from("user_settings").select("settings").maybeSingle();
+  if (error) throw error;
+  return data ? settingsFromStore(data.settings) : null;
+}
+
+export async function upsertSettings(userId, settings) {
+  var { error } = await supabase.from("user_settings").upsert({ user_id: userId, settings: settingsToStore(settings) });
+  if (error) throw error;
+}
+
+// ── Events ─────────────────────────────────────────────
+// Each row comes back with the phase its status column records; the app
+// combines that with the event's entry in settings.eventMeta.
+export async function fetchEvents() {
+  var { data, error } = await supabase.from("auditions").select("*").order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data || []).map(eventFromRow);
+}
+
+export function eventFromRow(row) {
+  return {
+    id: row.id,
+    title: row.orchestra || "",
+    shortName: row.short_name || "",
+    date: dateOnly(row.date),
+    location: row.location || "",
+    storedPhase: PHASE_OF_COLUMN[row.status] || "active",
+    storedStatus: row.status || "",
+    stage: row.round || "",
+    notes: row.notes || "",
+    items: row.excerpts || [],
+  };
+}
+
+export function legacyKind() { return LEGACY_KIND; }
+
+export async function upsertEvent(userId, ev, phase) {
   var { error } = await supabase.from("auditions").upsert({
-    id: a.id,
+    id: ev.id,
     user_id: userId,
-    orchestra: a.orchestra,
-    short_name: a.shortName || "",
-    date: a.date || null,
-    location: a.location || "",
-    status: a.status || "Preparing",
-    round: a.round || "",
-    notes: a.notes || "",
-    excerpts: a.excerpts || [],
+    orchestra: ev.title,
+    short_name: ev.shortName || "",
+    date: ev.date || null,
+    location: ev.location || "",
+    status: COLUMN_OF_PHASE[phase] || "Preparing",
+    round: ev.stage || "",
+    notes: ev.notes || "",
+    excerpts: ev.items || [],
   });
   if (error) throw error;
 }
 
-export async function deleteAuditionDB(id) {
+export async function deleteEventDB(id) {
   var { error } = await supabase.from("auditions").delete().eq("id", id);
   if (error) throw error;
 }
 
-// ── Practice Log ───────────────────────────────────────
-
+// ── Practice log ───────────────────────────────────────
 export async function fetchPracticeLog() {
-  var { data, error } = await supabase
-    .from("practice_log")
-    .select("*")
-    .order("created_at", { ascending: false });
+  var { data, error } = await supabase.from("practice_log").select("*").order("created_at", { ascending: false });
   if (error) throw error;
-  return (data || []).map(function(row) {
-    var rawDate = row.date || "";
-    if (rawDate.length > 10) {
-      var dt = new Date(rawDate);
-      rawDate = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
-    }
+  return (data || []).map(practiceFromRow);
+}
+
+export function practiceFromRow(row) {
     return {
       id: row.id,
-      excerptId: row.excerpt_id || "",
-      auditionId: row.audition_id || "",
+      itemId: row.excerpt_id || "",
+      eventId: row.audition_id || "",
       label: row.label || "",
-      orchestra: row.orchestra || "",
+      title: row.orchestra || "",
       short: row.short_name || "",
       minutes: row.minutes || 0,
       note: row.note || "",
-      date: rawDate,
+      date: dateOnly(row.date),
     };
-  });
 }
 
 export async function insertPractice(userId, p) {
   var { error } = await supabase.from("practice_log").insert({
     id: p.id,
     user_id: userId,
-    excerpt_id: p.excerptId,
-    audition_id: p.auditionId,
+    excerpt_id: p.itemId,
+    audition_id: p.eventId,
     label: p.label,
-    orchestra: p.orchestra,
+    orchestra: p.title,
     short_name: p.short || "",
     minutes: p.minutes,
     note: p.note || "",
@@ -106,15 +177,12 @@ export async function updatePracticeDB(id, fields) {
   if (error) throw error;
 }
 
-// ── Readiness ──────────────────────────────────────────
-
+// ── Readiness (per item, keyed by the item's normalised name) ──
 export async function fetchReadiness() {
   var { data, error } = await supabase.from("readiness").select("*");
   if (error) throw error;
   var map = {};
-  (data || []).forEach(function(row) {
-    map[row.excerpt_key] = row.level;
-  });
+  (data || []).forEach(function (row) { map[row.excerpt_key] = row.level; });
   return map;
 }
 
@@ -126,25 +194,41 @@ export async function upsertReadiness(userId, key, level) {
   if (error) throw error;
 }
 
-// ── Settings ───────────────────────────────────────────
+// ── Activity feed names ────────────────────────────────
+var STORED_ACTIVITY = { event_added: "audition_added", event_status: "audition_status" };
+var APP_ACTIVITY = { audition_added: "event_added", audition_status: "event_status" };
 
-export async function fetchSettings() {
-  var { data, error } = await supabase
-    .from("user_settings")
-    .select("settings")
-    .maybeSingle();
-  if (error) throw error;
-  return data ? data.settings : null;
+function activityToStore(data) {
+  var d = { ...(data || {}) };
+  if (d.title !== undefined) { d.orchestra = d.title; delete d.title; }
+  return d;
+}
+function activityFromStore(row) {
+  var d = { ...(row.event_data || {}) };
+  if (d.orchestra !== undefined) { d.title = d.orchestra; delete d.orchestra; }
+  return { ...row, event_type: APP_ACTIVITY[row.event_type] || row.event_type, event_data: d };
 }
 
-export async function upsertSettings(userId, settings) {
-  var { error } = await supabase.from("user_settings").upsert({
-    user_id: userId,
-    settings: settings,
+// ── Server routes (/api) ───────────────────────────────
+// Things one person may see of another's data (a teacher's view of a
+// student, for example) go through server routes that check consent.
+export async function callApi(path, body) {
+  var { data } = await supabase.auth.getSession();
+  var token = data && data.session ? data.session.access_token : "";
+  var resp = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify(body || {}),
   });
-  if (error) throw error;
+  var json = null;
+  try { json = await resp.json(); } catch { json = null; }
+  if (!resp.ok || !json) {
+    var err = new Error((json && json.error) || "This isn't available right now.");
+    err.status = resp.status;
+    throw err;
+  }
+  return json;
 }
-
 // ══════════════════════════════════════════════════════
 // ── FRIENDS FEATURE ──────────────────────────────────
 // ══════════════════════════════════════════════════════
@@ -276,8 +360,8 @@ export async function fetchFriendProfiles(friendUserIds) {
 export async function logActivity(userId, eventType, eventData) {
   var { error } = await supabase.from("activity_feed").insert({
     user_id: userId,
-    event_type: eventType,
-    event_data: eventData || {},
+    event_type: STORED_ACTIVITY[eventType] || eventType,
+    event_data: activityToStore(eventData),
   });
   // Don't throw — activity logging shouldn't break the main flow
   if (error) console.error("Activity log error:", error);
@@ -291,17 +375,17 @@ export async function fetchActivityFeed(limit) {
     .order("created_at", { ascending: false })
     .limit(lim);
   if (error) throw error;
-  return data || [];
+  return (data || []).map(activityFromStore);
 }
 
 // ── Encouragements ───────────────────────────────────
 
-export async function sendEncouragement(fromId, toId, message, auditionId) {
+export async function sendEncouragement(fromId, toId, message, eventId) {
   var { error } = await supabase.from("encouragements").insert({
     from_id: fromId,
     to_id: toId,
     message: message,
-    audition_id: auditionId || null,
+    audition_id: eventId || null,
   });
   if (error) throw error;
 }
