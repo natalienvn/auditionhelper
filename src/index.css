@@ -1,1 +1,122 @@
 @import "tailwindcss";
+
+/*
+ * Prova theme
+ * Warm ivory paper, ink neutrals, a deep bordeaux primary and a brass accent.
+ * The existing UI uses Tailwind's gray / indigo / purple scales throughout,
+ * so we re-map those scales here to restyle the whole app in one place.
+ */
+@theme {
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+
+  /* Neutrals: warm ink on paper */
+  --color-gray-50: #faf7f2;
+  --color-gray-100: #f3eee6;
+  --color-gray-200: #e6dfd3;
+  --color-gray-300: #d3cabb;
+  --color-gray-400: #a39a8c;
+  --color-gray-500: #7a7166;
+  --color-gray-600: #5d554b;
+  --color-gray-700: #463f38;
+  --color-gray-800: #2e2924;
+  --color-gray-900: #1f1b17;
+  --color-gray-950: #14110e;
+
+  /* Primary: bordeaux (concert-hall velvet) */
+  --color-indigo-50: #fbf4f3;
+  --color-indigo-100: #f5e4e3;
+  --color-indigo-200: #eac7c7;
+  --color-indigo-300: #d9a0a2;
+  --color-indigo-400: #c26f74;
+  --color-indigo-500: #a64b52;
+  --color-indigo-600: #8a2f3a;
+  --color-indigo-700: #72252f;
+  --color-indigo-800: #5c1f28;
+  --color-indigo-900: #4a1b22;
+  --color-indigo-950: #2b0c11;
+
+  /* Secondary (DMA, etc.): deep ink-teal */
+  --color-purple-50: #f0f6f6;
+  --color-purple-100: #dcebec;
+  --color-purple-200: #bcd8db;
+  --color-purple-300: #8fbcc1;
+  --color-purple-400: #5f99a0;
+  --color-purple-500: #437d85;
+  --color-purple-600: #35656d;
+  --color-purple-700: #2d525a;
+  --color-purple-800: #29444b;
+  --color-purple-900: #253a40;
+  --color-purple-950: #13232a;
+
+  --color-violet-50: var(--color-purple-50);
+  --color-violet-100: var(--color-purple-100);
+  --color-violet-200: var(--color-purple-200);
+  --color-violet-300: var(--color-purple-300);
+  --color-violet-400: var(--color-purple-400);
+  --color-violet-500: var(--color-purple-500);
+  --color-violet-600: var(--color-purple-600);
+  --color-violet-700: var(--color-purple-700);
+  --color-violet-800: var(--color-purple-800);
+  --color-violet-900: var(--color-purple-900);
+
+  /* Brass accent */
+  --color-brass-100: #f6ecd4;
+  --color-brass-300: #e2c47f;
+  --color-brass-500: #c49a3c;
+  --color-brass-700: #8c6a22;
+
+  /* Softer, warmer shadows */
+  --shadow-sm: 0 1px 2px rgb(60 40 30 / 0.05), 0 1px 3px rgb(60 40 30 / 0.04);
+  --shadow: 0 2px 6px rgb(60 40 30 / 0.06), 0 1px 2px rgb(60 40 30 / 0.04);
+  --shadow-md: 0 6px 16px rgb(60 40 30 / 0.08), 0 2px 4px rgb(60 40 30 / 0.04);
+}
+
+@layer base {
+  html {
+    background-color: var(--color-gray-50);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-gray-50);
+    background-image:
+      radial-gradient(1200px 500px at 10% -10%, rgb(138 47 58 / 0.06), transparent 60%),
+      radial-gradient(900px 400px at 110% 0%, rgb(196 154 60 / 0.08), transparent 60%);
+    background-repeat: no-repeat;
+    color: var(--color-gray-800);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: var(--color-indigo-100);
+    color: var(--color-indigo-900);
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
