@@ -1,16 +1,20 @@
-# React + Vite
+# Prova
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Performance prep for musicians: orchestral auditions, school and college auditions, juries, competitions, recitals, and any other performance you name yourself.
 
-Currently, two official plugins are available:
+React 19 + Vite + Tailwind, with Supabase for sign-in and data, deployed on Vercel. `api/notify.js` is a daily cron that sends web-push reminders.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## How performance types work
 
-## React Compiler
+`src/performanceTypes.js` defines each type: its wording, rounds, outcomes, extra details, starter prep checklist, suggested milestones, reflection prompts and coaching focus. Add or change a type there.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+The Supabase `auditions` table predates types, so each performance's type, custom label, outcome, details and checklist are stored in `user_settings.settings.performanceMeta[id]`. The table's `status` column only holds the original four values (Preparing, Auditioned, Won, Withdrew); richer outcomes map onto those.
 
-## Expanding the ESLint configuration
+## Develop
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```
+npm install
+npm run dev
+```
+
+Needs `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and, for notifications, `VITE_VAPID_PUBLIC_KEY`.

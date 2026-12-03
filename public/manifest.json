@@ -1,7 +1,7 @@
 {
   "name": "Prova",
   "short_name": "Prova",
-  "description": "Audition preparation and practice tracking for musicians",
+  "description": "Performance preparation and practice tracking for musicians",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#faf7f2",

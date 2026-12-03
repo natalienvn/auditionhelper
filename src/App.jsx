@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "./supabaseClient";
 import { ProvaWordmark } from "./Brand";
 import {
@@ -14,15 +14,13 @@ import {
   logActivity, fetchActivityFeed,
   sendEncouragement, fetchMyEncouragements, markEncouragementRead, markAllEncouragmentsRead,
 } from "./supabaseData";
+import {
+  PERFORMANCE_TYPES, TYPE_ORDER, normalizeTypeId, getType, typeLabel, typeShort, typeNoun,
+  statusOptions, statusInfo, isActive, baseStatus, statusClasses, defaultChecklist,
+  milestoneTemplate, detailDeadlines, reflectionFields,
+} from "./performanceTypes";
 
 const SK = "aud-tracker-v4";
-const STATUSES = ["Preparing","Auditioned","Won","Withdrew"];
-const STATUS_COLORS = {
-  Preparing:"bg-brass-100 text-brass-700 ring-1 ring-inset ring-brass-300/60",
-  Auditioned:"bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-200",
-  Won:"bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
-  Withdrew:"bg-gray-100 text-gray-500 ring-1 ring-inset ring-gray-200"
-};
 const READINESS = ["Not Started","Rough","In Progress","Nearly Ready","Performance Ready"];
 const READINESS_COLORS = {
   "Not Started":"bg-red-100 text-red-700",
@@ -88,29 +86,7 @@ async function getPushSubscription() {
 const DEFAULT_SETTINGS = {
   excerptTimerMins: 20,
   sessionTimerMins: 120,
-  runThroughMilestones: [
-    {daysOut:21, label:"Play excerpts for a friend/colleague"},
-    {daysOut:14, label:"Full run-through for someone"},
-    {daysOut:7, label:"Mock audition (simulate real conditions)"},
-    {daysOut:3, label:"Final dress run-through"},
-  ],
 };
-
-var DEFAULT_MILESTONES_ORCHESTRAL = [
-  {daysOut:21, label:"Play excerpts for a friend/colleague"},
-  {daysOut:14, label:"Full run-through for someone"},
-  {daysOut:7, label:"Mock audition (simulate real conditions)"},
-  {daysOut:3, label:"Final dress run-through"},
-];
-
-var DEFAULT_MILESTONES_DMA = [
-  {daysOut:45, label:"Submit pre-screening recording"},
-  {daysOut:30, label:"Complete full program run-through"},
-  {daysOut:21, label:"Play full program for a colleague"},
-  {daysOut:14, label:"Mock audition with Q&A"},
-  {daysOut:7, label:"Final run-through of full program"},
-  {daysOut:3, label:"Review all materials and logistics"},
-];
 
 var API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY || "";
 
@@ -205,6 +181,16 @@ function getShortName(a) {
 function loadData() { return null; }
 function saveData(data) {}
 
+// Merge a performance's saved type / label / outcome / details / checklist
+// onto its row from the auditions table.
+function applyMeta(a, meta) {
+  meta = meta || {};
+  var out = {...a, type: normalizeTypeId(meta.type || a.type), customLabel: meta.customLabel || "", details: meta.details || {}, checklist: meta.checklist || []};
+  // Use the richer outcome only while it still agrees with the table's status.
+  if (meta.status && statusInfo({type: out.type, status: meta.status}).base === a.status) out.status = meta.status;
+  return out;
+}
+
 function makeDefault() {
   return {
     auditions: [],
@@ -251,7 +237,7 @@ async function extractPDF(file) {
       max_tokens: 1000,
       messages: [{role: "user", content: [
         {type: "document", source: {type: "base64", media_type: "application/pdf", data: b64}},
-        {type: "text", text: 'Extract all audition repertoire/excerpts from this PDF. Return ONLY a JSON array, no markdown, no backticks. Each object: "piece" (composer and work), "movement" (or ""), "measures" (or "").'}
+        {type: "text", text: 'Extract all repertoire (pieces, movements and excerpts) from this audition, jury, competition or recital list. Return ONLY a JSON array, no markdown, no backticks. Each object: "piece" (composer and work), "movement" (or ""), "measures" (or "").'}
       ]}]
     })
   });
@@ -261,11 +247,35 @@ async function extractPDF(file) {
 }
 
 function Badge(props) {
+  var p = props.perf || {status: props.status};
   return (
-    <span className={"text-xs font-medium px-2 py-0.5 rounded-full " + (STATUS_COLORS[props.status] || "bg-gray-100 text-gray-700")}>
-      {props.status}
+    <span className={"text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap " + statusClasses(p)}>
+      {p.status}
     </span>
   );
+}
+
+function TypeChip(props) {
+  var p = props.perf;
+  var t = getType(p);
+  return (
+    <span className={"inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap " + t.chip + " " + (props.className || "")}>
+      <span aria-hidden="true">{t.icon}</span>{props.short ? typeShort(p) : typeLabel(p)}
+    </span>
+  );
+}
+
+// Small tag for a performance (used when tagging milestones, planner rows...)
+function PerfTag(props) {
+  var p = props.perf;
+  var t = getType(p);
+  var on = props.selected === undefined ? true : props.selected;
+  var cls = on ? t.chip : "bg-gray-50 text-gray-400 ring-1 ring-inset ring-gray-200";
+  var content = (<><span aria-hidden="true" className="mr-0.5">{t.icon}</span>{getShortName(p)}{props.suffix || ""}</>);
+  if (props.onClick) {
+    return (<button type="button" onClick={props.onClick} className={"text-xs px-2 py-1 rounded-full transition-colors " + cls}>{content}</button>);
+  }
+  return (<span className={"text-xs px-2 py-0.5 rounded-full whitespace-nowrap " + cls}>{content}</span>);
 }
 
 function RBadge(props) {
@@ -405,7 +415,7 @@ function TimerWidget(props) {
     <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-gray-700">
-          {mode === "excerpt" ? "⏱ Excerpt Timer" : "⏱ Session Timer"}
+          {mode === "excerpt" ? "⏱ Piece Timer" : "⏱ Session Timer"}
         </span>
         {secsLeft === null && (
           <div className="flex items-center gap-2">
@@ -500,7 +510,7 @@ function ExcerptInput(props) {
   var onChange = props.onChange;
   var allAuditions = props.allAuditions || [];
   var currentAuditionId = props.currentAuditionId || "";
-  var isDMA = props.isDMA || false;
+  var ptype = props.ptype || PERFORMANCE_TYPES.orchestral;
   var [mode, setMode] = useState("structured");
   var [draft, setDraft] = useState({freeText:"", piece:"", movement:"", measures:""});
   var [uploading, setUploading] = useState(false);
@@ -528,10 +538,6 @@ function ExcerptInput(props) {
     });
     return order.map(function(k) { return map[k]; });
   }, [excerpts]);
-  var [draft, setDraft] = useState({freeText:"", piece:"", movement:"", measures:""});
-  var [uploading, setUploading] = useState(false);
-  var [err, setErr] = useState("");
-  var [matchSuggestions, setMatchSuggestions] = useState([]);
 
   // Build all existing excerpts from other auditions
   var otherExcerpts = useMemo(function() {
@@ -650,15 +656,15 @@ function ExcerptInput(props) {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2">
           <div className="flex items-center gap-2">
             <span className="text-sm">🔗</span>
-            <span className="text-sm font-semibold text-emerald-800">Similar excerpts found on other auditions</span>
+            <span className="text-sm font-semibold text-emerald-800">Similar repertoire found on your other performances</span>
           </div>
-          <p className="text-xs text-emerald-600">Use the same name so practice logs count for both auditions.</p>
+          <p className="text-xs text-emerald-600">Use the same name so practice time counts for both.</p>
           {matchSuggestions.map(function(sug) {
             return (
               <div key={sug.newExcerpt.id} className="bg-white border border-emerald-200 rounded-lg p-3 space-y-2">
                 <div className="flex items-start gap-2">
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs text-gray-500">This audition:</div>
+                    <div className="text-xs text-gray-500">This one:</div>
                     <div className="text-sm font-medium text-gray-800">{excLabel(sug.newExcerpt)}</div>
                   </div>
                   <div className="text-gray-300 self-center">→</div>
@@ -678,21 +684,21 @@ function ExcerptInput(props) {
       )}
       {mode === "free" ? (
         <div className="flex gap-2">
-          <input className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder={isDMA ? "e.g. Chopin Ballade No. 1" : "e.g. Don Juan opening"} value={draft.freeText} onChange={function(e){setDraft({...draft, freeText: e.target.value})}} onKeyDown={function(e){if(e.key==="Enter") add()}} />
+          <input className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm" placeholder={ptype.freePlaceholder} value={draft.freeText} onChange={function(e){setDraft({...draft, freeText: e.target.value})}} onKeyDown={function(e){if(e.key==="Enter") add()}} />
           <Btn onClick={add}>Add</Btn>
         </div>
       ) : (
         <div className="flex gap-2 flex-wrap items-end">
-          <Inp label="Piece" placeholder={isDMA ? "Beethoven Sonata Op. 111" : "Brahms Symphony No. 1"} value={draft.piece} onChange={function(e){setDraft({...draft, piece: e.target.value})}} />
-          <Inp label="Movement" placeholder={isDMA ? "I" : "IV"} value={draft.movement} onChange={function(e){setDraft({...draft, movement: e.target.value})}} />
-          {!isDMA && <Inp label="Measures" placeholder="1-20" value={draft.measures} onChange={function(e){setDraft({...draft, measures: e.target.value})}} />}
+          <Inp label="Piece" placeholder={ptype.piecePlaceholder} value={draft.piece} onChange={function(e){setDraft({...draft, piece: e.target.value})}} />
+          <Inp label="Movement" placeholder={ptype.movementPlaceholder} value={draft.movement} onChange={function(e){setDraft({...draft, movement: e.target.value})}} />
+          {ptype.showMeasures && <Inp label="Measures" placeholder="1-20" value={draft.measures} onChange={function(e){setDraft({...draft, measures: e.target.value})}} />}
           <Btn onClick={add}>Add</Btn>
         </div>
       )}
       {excerpts.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-gray-500">{excerpts.length} {isDMA ? "piece" : "excerpt"}{excerpts.length !== 1 ? "s" : ""}</span>
+            <span className="text-xs text-gray-500">{excerpts.length} {ptype.repNoun}{excerpts.length !== 1 ? "s" : ""}</span>
             {excerpts.length > 3 && <button onClick={function(){onChange([])}} className="text-xs text-red-400 hover:text-red-600">Clear all</button>}
           </div>
           <div className="space-y-2">
@@ -707,7 +713,7 @@ function ExcerptInput(props) {
                 <div key={g.key} className="bg-gray-50 rounded-lg px-3 py-2 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-gray-800">{g.piece}</span>
-                    <button onClick={function(){setAddingPassageTo(addingPassageTo === g.key ? null : g.key); setPassageDraft({movement:"", measures:""})}} className="text-xs text-indigo-500 hover:text-indigo-700">+ excerpt</button>
+                    <button onClick={function(){setAddingPassageTo(addingPassageTo === g.key ? null : g.key); setPassageDraft({movement:"", measures:""})}} className="text-xs text-indigo-500 hover:text-indigo-700">+ {ptype.showMeasures ? "excerpt" : "movement"}</button>
                   </div>
                   <div className="space-y-1 pl-2">
                     {g.entries.map(function(e) {
@@ -753,9 +759,8 @@ var OVERLAP_COLORS = [
 
 function OverlapMap(props) {
   var auditions = props.auditions;
-  var isDMA = props.isDMA || false;
 
-  var active = auditions.filter(function(a) { return a.status === "Preparing"; });
+  var active = auditions.filter(isActive);
   if (active.length < 2) return null;
 
   // Assign stable colors to auditions
@@ -798,7 +803,7 @@ function OverlapMap(props) {
       <div className="flex items-center gap-2">
         <span className="text-base">🔗</span>
         <h3 className="text-sm font-semibold text-gray-800">
-          {isDMA ? "Shared Repertoire" : "Shared Excerpts"} Across Auditions
+          Shared repertoire across performances
         </h3>
         <span className="text-xs text-gray-400">({overlaps.length} overlap{overlaps.length !== 1 ? "s" : ""})</span>
       </div>
@@ -829,7 +834,7 @@ function OverlapMap(props) {
                 </div>
               </div>
               {r.auditions.length >= 3 && (
-                <p className="text-xs text-amber-600 mt-1 font-medium">⭐ High priority — on {r.auditions.length} auditions</p>
+                <p className="text-xs text-amber-600 mt-1 font-medium">⭐ High priority: on {r.auditions.length} programs</p>
               )}
             </div>
           );
@@ -840,7 +845,7 @@ function OverlapMap(props) {
         if (!hasUniques) return null;
         return (
           <div className="border-t border-gray-100 pt-3 space-y-2">
-            <p className="text-xs text-gray-500 font-medium">{isDMA ? "Unique repertoire" : "Unique excerpts"} (only on one audition):</p>
+            <p className="text-xs text-gray-500 font-medium">Only on one program:</p>
             {active.map(function(a) {
               if (!uniques[a.id] || uniques[a.id].length === 0) return null;
               return (
@@ -857,26 +862,89 @@ function OverlapMap(props) {
   );
 }
 
-function AuditionForm(props) {
+function newPerformance(typeId) {
+  var t = normalizeTypeId(typeId || "orchestral");
+  return {id: gid(), type: t, customLabel: "", orchestra: "", shortName: "", date: "", location: "", status: "Preparing", round: "", notes: "", excerpts: [], details: {}, checklist: defaultChecklist(t)};
+}
+
+function TypePicker(props) {
+  var value = props.value;
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      {TYPE_ORDER.map(function(id) {
+        var t = PERFORMANCE_TYPES[id];
+        var on = value === id;
+        return (
+          <button key={id} type="button" onClick={function(){props.onChange(id)}} className={"flex items-center gap-2 text-left px-3 py-2 rounded-xl text-sm transition-colors " + (on ? t.chipOn + " font-medium shadow-sm" : "bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50")}>
+            <span aria-hidden="true" className="text-base">{t.icon}</span>
+            <span className="leading-tight">{t.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ChecklistEditor(props) {
+  var items = props.items || [];
+  var onChange = props.onChange;
+  var [draft, setDraft] = useState("");
+  function add() {
+    if (!draft.trim()) return;
+    onChange(items.concat([{id: gid(), label: draft.trim(), done: false}]));
+    setDraft("");
+  }
+  return (
+    <div className="space-y-1.5">
+      {items.map(function(c) {
+        return (
+          <div key={c.id} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-1.5 group">
+            <input type="checkbox" checked={!!c.done} onChange={function(){onChange(items.map(function(x){return x.id === c.id ? {...x, done: !x.done} : x}))}} className="rounded border-gray-300 accent-indigo-600" />
+            <span className={"flex-1 text-sm " + (c.done ? "line-through text-gray-400" : "text-gray-700")}>{c.label}</span>
+            <button type="button" onClick={function(){onChange(items.filter(function(x){return x.id !== c.id}))}} className="text-gray-300 hover:text-red-500 text-sm" aria-label={"Remove " + c.label}>&times;</button>
+          </div>
+        );
+      })}
+      <div className="flex gap-2">
+        <input className="flex-1 border border-gray-200 bg-white rounded-lg px-3 py-1.5 text-sm placeholder:text-gray-400 focus:outline-none focus:border-indigo-300 focus:ring-4 focus:ring-indigo-100" value={draft} onChange={function(e){setDraft(e.target.value)}} onKeyDown={function(e){if(e.key === "Enter"){e.preventDefault(); add();}}} placeholder="Add a prep task..." />
+        <Btn variant="secondary" type="button" onClick={add} disabled={!draft.trim()}>Add</Btn>
+      </div>
+    </div>
+  );
+}
+
+function PerformanceForm(props) {
   var initial = props.initial;
   var onSave = props.onSave;
   var onCancel = props.onCancel;
   var allAuditions = props.allAuditions || [];
-  var auditionType = props.auditionType || "orchestral";
-  var defaults = auditionType === "dma"
-    ? {id: gid(), type: "dma", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", roundType:"live", notes:"", excerpts:[], milestones: []}
-    : {id: gid(), type: "orchestral", orchestra:"", shortName:"", date:"", location:"", status:"Preparing", round:"", notes:"", excerpts:[], milestones: []};
-  var [f, setF] = useState(initial || defaults);
+  var customLabels = props.customLabels || [];
+  var settings = props.settings || {};
+  var [f, setF] = useState(initial ? {...initial, details: {...(initial.details || {})}, checklist: initial.checklist || []} : newPerformance(props.defaultType));
   var [autoShort, setAutoShort] = useState(!initial || !initial.shortName);
+  var [checklistTouched, setChecklistTouched] = useState(!!initial);
+  var [seedMilestones, setSeedMilestones] = useState(!initial);
+
+  var t = getType(f);
 
   function s(k, v) {
     setF(function(prev) {
       var next = {...prev, [k]: v};
-      if (k === "orchestra" && autoShort) {
-        next.shortName = autoAbbrev(v);
-      }
+      if (k === "orchestra" && autoShort) next.shortName = autoAbbrev(v);
       return next;
     });
+  }
+
+  function setType(id) {
+    setF(function(prev) {
+      var next = {...prev, type: id};
+      if (!checklistTouched) next.checklist = defaultChecklist(id);
+      return next;
+    });
+  }
+
+  function setDetail(k, v) {
+    setF(function(prev) { return {...prev, details: {...(prev.details || {}), [k]: v}}; });
   }
 
   function setShort(v) {
@@ -884,88 +952,124 @@ function AuditionForm(props) {
     setF(function(prev) { return {...prev, shortName: v}; });
   }
 
-  function addMilestone() {
-    if (!newMile.daysOut || !newMile.label) return;
-    var updated = [...(f.milestones || []), {daysOut: parseInt(newMile.daysOut), label: newMile.label}];
-    updated.sort(function(a,b) { return b.daysOut - a.daysOut; });
-    s("milestones", updated);
-    setNewMile({daysOut:"", label:""});
-  }
-
-  function removeMilestone(idx) {
-    s("milestones", (f.milestones || []).filter(function(_,i) { return i !== idx; }));
-  }
-
-  var isDMA = f.type === "dma";
+  var template = milestoneTemplate(t.id, settings);
+  var seedable = template.filter(function(m) { return f.date && daysUntil(f.date) - m.daysOut >= 0; });
+  var canSave = f.orchestra.trim() && (t.id !== "other" || (f.customLabel || "").trim());
 
   return (
-    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4 shadow-sm">
-      <h3 className="font-semibold text-gray-800">{initial ? "Edit" : "New"} {isDMA ? "DMA Audition" : "Audition"}</h3>
-      <div className="flex gap-2 items-center">
-        <span className="text-xs text-gray-500">Type:</span>
-        <button onClick={function(){s("type","orchestral")}} className={"text-xs px-3 py-1 rounded-full border " + (!isDMA ? "bg-indigo-100 text-indigo-700 border-indigo-200 font-medium" : "text-gray-500 border-gray-200")}>Orchestral</button>
-        <button onClick={function(){s("type","dma")}} className={"text-xs px-3 py-1 rounded-full border " + (isDMA ? "bg-purple-100 text-purple-700 border-purple-200 font-medium" : "text-gray-500 border-gray-200")}>DMA</button>
+    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-5">
+      <h3 className="font-serif text-lg font-semibold text-gray-900">{initial ? "Edit " + typeNoun(f) : "New performance"}</h3>
+      <div className="space-y-2">
+        <label className="text-xs font-medium text-gray-600 block">What are you preparing for?</label>
+        <TypePicker value={t.id} onChange={setType} />
+        {t.id === "other" && (
+          <div className="pt-1">
+            <Inp label="Name this kind of performance" list="prova-custom-types" value={f.customLabel || ""} onChange={function(e){s("customLabel", e.target.value)}} placeholder="Chamber festival, church service, masterclass..." />
+            <datalist id="prova-custom-types">
+              {customLabels.map(function(l) { return <option key={l} value={l} />; })}
+            </datalist>
+          </div>
+        )}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Inp label={isDMA ? "Program / School" : "Orchestra"} value={f.orchestra} onChange={function(e){s("orchestra",e.target.value)}} placeholder={isDMA ? "Juilliard DMA" : "Chicago Symphony Orchestra"} />
-        <Inp label="Short Name" value={f.shortName} onChange={function(e){setShort(e.target.value)}} placeholder={isDMA ? "Juilliard" : "CSO"} />
+        <Inp label={t.hostLabel} value={f.orchestra} onChange={function(e){s("orchestra",e.target.value)}} placeholder={t.hostPlaceholder} />
+        <Inp label="Short name" value={f.shortName} onChange={function(e){setShort(e.target.value)}} placeholder={t.shortPlaceholder} />
         <Inp label="Date" type="date" value={f.date} onChange={function(e){s("date",e.target.value)}} />
-        <Inp label="Location" value={f.location} onChange={function(e){s("location",e.target.value)}} placeholder={isDMA ? "New York, NY" : "Symphony Center"} />
-        {isDMA ? (
-          <Sel label="Round Type" value={f.roundType || "live"} onChange={function(e){s("roundType",e.target.value)}} options={["Pre-screening","Live"]} />
-        ) : (
-          <Inp label="Round" value={f.round} onChange={function(e){s("round",e.target.value)}} placeholder="Prelim / Semi / Final" />
-        )}
-        <Sel label="Status" value={f.status} onChange={function(e){s("status",e.target.value)}} options={STATUSES} />
+        <Inp label="Location" value={f.location} onChange={function(e){s("location",e.target.value)}} placeholder={t.locationPlaceholder} />
+        <div>
+          <Inp label={t.roundLabel} list={"prova-rounds-" + t.id} value={f.round} onChange={function(e){s("round",e.target.value)}} placeholder={t.rounds.length ? t.rounds.slice(0, 3).join(" / ") : "Optional"} />
+          <datalist id={"prova-rounds-" + t.id}>
+            {t.rounds.map(function(r) { return <option key={r} value={r} />; })}
+          </datalist>
+        </div>
+        <Sel label="Status" value={f.status} onChange={function(e){s("status",e.target.value)}} options={statusOptions(f)} />
       </div>
+      {t.details.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t.short} details</h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {t.details.map(function(d) {
+              return (<Inp key={d.key} label={d.label} type={d.type === "date" ? "date" : "text"} value={(f.details || {})[d.key] || ""} onChange={function(e){setDetail(d.key, e.target.value)}} placeholder={d.placeholder || ""} />);
+            })}
+          </div>
+        </div>
+      )}
       <div>
         <label className="text-xs font-medium text-gray-600 block mb-1">Notes</label>
-        <textarea className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" rows={2} value={f.notes} onChange={function(e){s("notes",e.target.value)}} placeholder="Feedback, thoughts..." />
+        <textarea className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-300 focus:ring-4 focus:ring-indigo-100" rows={2} value={f.notes} onChange={function(e){s("notes",e.target.value)}} placeholder="Feedback, thoughts..." />
       </div>
       <div>
-        <label className="text-xs font-medium text-gray-600 block mb-2">{isDMA ? "Repertoire" : "Rep List"}</label>
-        <ExcerptInput excerpts={f.excerpts} onChange={function(ex){s("excerpts",ex)}} allAuditions={allAuditions} currentAuditionId={f.id} isDMA={isDMA} />
+        <label className="text-xs font-medium text-gray-600 block mb-2">{t.repLabel}</label>
+        <ExcerptInput excerpts={f.excerpts} onChange={function(ex){s("excerpts",ex)}} allAuditions={allAuditions} currentAuditionId={f.id} ptype={t} />
       </div>
+      <div className="space-y-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Prep checklist</h4>
+        <ChecklistEditor items={f.checklist} onChange={function(items){setChecklistTouched(true); s("checklist", items);}} />
+        {f.checklist.length === 0 && (
+          <button type="button" onClick={function(){s("checklist", defaultChecklist(t.id))}} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium">Start from the suggested {t.short.toLowerCase()} checklist</button>
+        )}
+      </div>
+      {!initial && (
+        <label className={"flex items-start gap-2 text-sm rounded-xl px-3 py-2 " + (seedable.length ? "bg-brass-100/60 text-gray-700" : "bg-gray-50 text-gray-400")}>
+          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={seedMilestones && seedable.length > 0} disabled={!seedable.length} onChange={function(e){setSeedMilestones(e.target.checked)}} />
+          <span>
+            {seedable.length
+              ? "Add " + seedable.length + " suggested milestone" + (seedable.length !== 1 ? "s" : "") + " for this " + typeNoun(f) + " (" + seedable.map(function(m){return m.label}).slice(0, 2).join("; ") + (seedable.length > 2 ? "…" : "") + ")"
+              : "Set a date to get suggested milestones for this " + typeNoun(f) + "."}
+          </span>
+        </label>
+      )}
       <div className="flex gap-2 justify-end">
         <Btn variant="secondary" onClick={onCancel}>Cancel</Btn>
-        <Btn onClick={function(){onSave(f)}} disabled={!f.orchestra.trim()}>Save</Btn>
+        <Btn onClick={function(){onSave(f, {seedMilestones: !initial && seedMilestones && seedable.length > 0})}} disabled={!canSave}>Save</Btn>
       </div>
     </div>
   );
 }
 
+// Milestones are dated entries in settings.milestonesList; these build them
+// from a type's template (days before the performance date).
+function milestonesFromTemplate(perf, settings) {
+  if (!perf.date) return [];
+  return milestoneTemplate(perf.type, settings).map(function(m) {
+    var dt = new Date(perf.date + "T12:00:00");
+    dt.setDate(dt.getDate() - m.daysOut);
+    return {id: gid(), label: m.label, date: localDateStr(dt), auditionIds: [perf.id], completed: false, note: "", fromTemplate: true};
+  }).filter(function(m) { return daysUntil(m.date) >= 0; });
+}
+
 function RunThroughPanel(props) {
   var auditions = props.auditions;
-  var settings = props.settings;
+  var milestones = props.milestones || [];
   var onSwitchTab = props.onSwitchTab;
-  var active = auditions.filter(function(a) {
-    return ["Preparing"].indexOf(a.status) >= 0 && a.date;
-  });
-  if (!active.length) return null;
-
-  var milestones = settings.runThroughMilestones || DEFAULT_SETTINGS.runThroughMilestones;
-  var upcoming = [];
-  active.forEach(function(a) {
-    var days = daysUntil(a.date);
-    var aMiles = a.milestones || [];
-    aMiles.forEach(function(m) {
-      if (days <= m.daysOut && days > 0) {
-        upcoming.push({...m, orchestra: getShortName(a), daysLeft: days});
-      }
-    });
-  });
+  var upcoming = milestones.filter(function(m) {
+    if (m.completed) return false;
+    var d = daysUntil(m.date);
+    return d <= 7;
+  }).sort(function(a, b) { return a.date < b.date ? -1 : 1; });
   if (!upcoming.length) return null;
-  upcoming.sort(function(a,b) { return a.daysLeft - b.daysLeft; });
 
   return (
     <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-2">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-gray-800">🎯 Milestones</h4>
+        <h4 className="text-sm font-semibold text-gray-800">🎯 Milestones this week</h4>
         {onSwitchTab && (
           <button onClick={function(){onSwitchTab("milestones")}} className="text-xs text-indigo-500 hover:text-indigo-700 font-medium">View all →</button>
         )}
       </div>
-      <p className="text-xs text-gray-500">{upcoming.length} milestone{upcoming.length !== 1 ? "s" : ""} active right now.</p>
+      <div className="space-y-1">
+        {upcoming.slice(0, 5).map(function(m) {
+          var d = daysUntil(m.date);
+          var tagged = (m.auditionIds || []).map(function(id){return auditions.find(function(a){return a.id === id})}).filter(Boolean);
+          return (
+            <div key={m.id} className="flex items-center gap-2 text-sm flex-wrap">
+              <span className={"text-xs font-semibold w-16 shrink-0 " + (d < 0 ? "text-red-600" : d <= 1 ? "text-amber-600" : "text-gray-500")}>{d < 0 ? "Overdue" : d === 0 ? "Today" : d === 1 ? "Tomorrow" : "In " + d + "d"}</span>
+              <span className="text-gray-800">{m.label}</span>
+              {tagged.map(function(a){return <PerfTag key={a.id} perf={a} />;})}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -979,7 +1083,19 @@ function MilestonesTab(props) {
   var [draft, setDraft] = useState({label:"", date:"", auditionIds:[], note:""});
   var [editingId, setEditingId] = useState(null);
 
-  var activeAuditions = auditions.filter(function(a) { return a.status === "Preparing"; });
+  var activeAuditions = auditions.filter(isActive);
+  var settings = props.settings || {};
+
+  // Performances with a date whose suggested milestones haven't been added yet
+  var suggestions = activeAuditions.map(function(a) {
+    var existing = milestones.filter(function(m) { return (m.auditionIds || []).indexOf(a.id) >= 0; }).map(function(m) { return m.label; });
+    var items = milestonesFromTemplate(a, settings).filter(function(m) { return existing.indexOf(m.label) < 0; });
+    return {perf: a, items: items};
+  }).filter(function(x) { return x.items.length > 0; });
+
+  function addSuggested(sug) {
+    onSaveMilestones(milestones.concat(sug.items));
+  }
 
   function addMilestone() {
     if (!draft.label.trim() || !draft.date) return;
@@ -1057,14 +1173,12 @@ function MilestonesTab(props) {
           <Inp label="Description" value={eDraft.label} onChange={function(e){setEDraft({...eDraft, label: e.target.value})}} />
           <Inp label="Date" type="date" value={eDraft.date} onChange={function(e){setEDraft({...eDraft, date: e.target.value})}} />
           <div>
-            <label className="text-xs font-medium text-gray-600 block mb-1">Tag auditions</label>
+            <label className="text-xs font-medium text-gray-600 block mb-1">For which performances?</label>
             <div className="flex flex-wrap gap-1.5">
-              {auditions.filter(function(a){return a.status === "Preparing"}).map(function(a) {
+              {auditions.filter(isActive).map(function(a) {
                 var selected = eDraft.auditionIds.indexOf(a.id) >= 0;
                 return (
-                  <button key={a.id} onClick={function(){toggleEditAud(a.id)}} className={"text-xs px-2 py-1 rounded-full border transition-colors " + (selected ? (a.type === "dma" ? "bg-purple-100 text-purple-700 border-purple-300" : "bg-indigo-100 text-indigo-700 border-indigo-300") : "bg-gray-50 text-gray-400 border-gray-200")}>
-                    {getShortName(a)}
-                  </button>
+                  <PerfTag key={a.id} perf={a} selected={selected} onClick={function(){toggleEditAud(a.id)}} />
                 );
               })}
             </div>
@@ -1088,7 +1202,7 @@ function MilestonesTab(props) {
                 <span className={"text-xs " + (d < 0 && !m.completed ? "text-red-600 font-bold" : d <= 3 && !m.completed ? "text-amber-600 font-medium" : "text-gray-400")}>{fmtDate(m.date)}{!m.completed && d !== Infinity ? (d < 0 ? " (overdue)" : d === 0 ? " (today)" : d === 1 ? " (tomorrow)" : " (" + d + "d)") : ""}</span>
                 {taggedAuds.map(function(a) {
                   return (
-                    <span key={a.id} className={"text-xs px-1.5 py-0.5 rounded-full " + (a.type === "dma" ? "bg-purple-50 text-purple-600" : "bg-indigo-50 text-indigo-600")}>{getShortName(a)}</span>
+                    <PerfTag key={a.id} perf={a} />
                   );
                 })}
               </div>
@@ -1134,20 +1248,18 @@ function MilestonesTab(props) {
       </div>
       {adding && (
         <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3 shadow-sm">
-          <Inp label="What" value={draft.label} onChange={function(e){setDraft({...draft, label: e.target.value})}} placeholder="Record pre-screening video" />
+          <Inp label="What" value={draft.label} onChange={function(e){setDraft({...draft, label: e.target.value})}} placeholder="Mock jury for studio-mates" />
           <Inp label="Date" type="date" value={draft.date} onChange={function(e){setDraft({...draft, date: e.target.value})}} />
           <div>
-            <label className="text-xs font-medium text-gray-600 block mb-1">Tag auditions (optional)</label>
+            <label className="text-xs font-medium text-gray-600 block mb-1">For which performances? (optional)</label>
             <div className="flex flex-wrap gap-1.5">
               {activeAuditions.map(function(a) {
                 var selected = draft.auditionIds.indexOf(a.id) >= 0;
                 return (
-                  <button key={a.id} onClick={function(){toggleAuditionTag(a.id)}} className={"text-xs px-2 py-1 rounded-full border transition-colors " + (selected ? (a.type === "dma" ? "bg-purple-100 text-purple-700 border-purple-300" : "bg-indigo-100 text-indigo-700 border-indigo-300") : "bg-gray-50 text-gray-400 border-gray-200")}>
-                    {getShortName(a)}
-                  </button>
+                  <PerfTag key={a.id} perf={a} selected={selected} onClick={function(){toggleAuditionTag(a.id)}} />
                 );
               })}
-              {activeAuditions.length === 0 && <span className="text-xs text-gray-400">No active auditions to tag</span>}
+              {activeAuditions.length === 0 && <span className="text-xs text-gray-400">Nothing upcoming to tag</span>}
             </div>
           </div>
           <div>
@@ -1159,8 +1271,33 @@ function MilestonesTab(props) {
           </div>
         </div>
       )}
-      {milestones.length === 0 && !adding && (
-        <p className="text-sm text-gray-400 text-center py-8">No milestones yet — add one to start planning.</p>
+      {suggestions.length > 0 && (
+        <div className="bg-brass-100/50 border border-brass-300/60 rounded-2xl p-4 space-y-3">
+          <div>
+            <h4 className="text-sm font-semibold text-gray-800">Suggested for what you're preparing</h4>
+            <p className="text-xs text-gray-500">Each kind of performance has its own run-up. Change the templates in Settings.</p>
+          </div>
+          {suggestions.map(function(sug) {
+            return (
+              <div key={sug.perf.id} className="bg-white rounded-xl border border-gray-200/70 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <TypeChip perf={sug.perf} short />
+                    <span className="text-sm font-medium text-gray-800">{sug.perf.orchestra}</span>
+                    <span className="text-xs text-gray-400">{fmtDate(sug.perf.date)}</span>
+                  </div>
+                  <Btn className="text-xs !px-3 !py-1.5" onClick={function(){addSuggested(sug)}}>Add {sug.items.length}</Btn>
+                </div>
+                <ul className="text-xs text-gray-600 space-y-0.5">
+                  {sug.items.map(function(m) { return <li key={m.id}><span className="text-gray-400">{fmtDate(m.date)}</span> · {m.label}</li>; })}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {milestones.length === 0 && !adding && suggestions.length === 0 && (
+        <p className="text-sm text-gray-400 text-center py-8">No milestones yet. Add one to start planning.</p>
       )}
       <Section title="🔴 Overdue" color="text-red-600" items={overdue} />
       <Section title="🟡 This Week" color="text-amber-600" items={thisWeek} />
@@ -1190,7 +1327,15 @@ function SettingsPanel(props) {
   var userId = props.userId;
   var [et, setEt] = useState(settings.excerptTimerMins);
   var [st, setSt] = useState(settings.sessionTimerMins);
-  var [miles, setMiles] = useState(settings.runThroughMilestones || DEFAULT_SETTINGS.runThroughMilestones);
+  var [tplType, setTplType] = useState("orchestral");
+  var [templates, setTemplates] = useState(function() {
+    var o = {};
+    TYPE_ORDER.forEach(function(id) { o[id] = milestoneTemplate(id, settings).map(function(m){return {daysOut: m.daysOut, label: m.label}}); });
+    return o;
+  });
+  var miles = templates[tplType];
+  function setMiles(list) { setTemplates(function(prev) { return {...prev, [tplType]: list}; }); }
+  var [saved, setSaved] = useState(false);
   var [newM, setNewM] = useState({daysOut:"", label:""});
   var [pushEnabled, setPushEnabled] = useState(false);
   var [pushLoading, setPushLoading] = useState(false);
@@ -1226,7 +1371,9 @@ function SettingsPanel(props) {
   }
 
   function save() {
-    onUpdate({...settings, excerptTimerMins: parseInt(et) || 20, sessionTimerMins: parseInt(st) || 120, runThroughMilestones: miles});
+    onUpdate({...settings, excerptTimerMins: parseInt(et) || 20, sessionTimerMins: parseInt(st) || 120, milestoneTemplates: templates});
+    setSaved(true);
+    setTimeout(function() { setSaved(false); }, 2000);
   }
 
   function addMilestone() {
@@ -1244,7 +1391,9 @@ function SettingsPanel(props) {
   function resetDefaults() {
     setEt(DEFAULT_SETTINGS.excerptTimerMins);
     setSt(DEFAULT_SETTINGS.sessionTimerMins);
-    setMiles(JSON.parse(JSON.stringify(DEFAULT_SETTINGS.runThroughMilestones)));
+    var o = {};
+    TYPE_ORDER.forEach(function(id) { o[id] = PERFORMANCE_TYPES[id].milestones.map(function(m){return {daysOut: m.daysOut, label: m.label}}); });
+    setTemplates(o);
   }
 
   return (
@@ -1252,13 +1401,19 @@ function SettingsPanel(props) {
       <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4">
         <h3 className="font-semibold text-gray-800">Timer Defaults</h3>
         <div className="grid grid-cols-2 gap-4">
-          <Inp label="Excerpt timer (minutes)" type="number" value={et} onChange={function(e){setEt(e.target.value)}} min={1} />
+          <Inp label="Piece / excerpt timer (minutes)" type="number" value={et} onChange={function(e){setEt(e.target.value)}} min={1} />
           <Inp label="Session timer (minutes)" type="number" value={st} onChange={function(e){setSt(e.target.value)}} min={1} />
         </div>
       </div>
       <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4">
-        <h3 className="font-semibold text-gray-800">Milestones</h3>
-        <p className="text-xs text-gray-500">Configure when to schedule play-throughs, mock auditions, etc.</p>
+        <h3 className="font-semibold text-gray-800">Milestone templates</h3>
+        <p className="text-xs text-gray-500">The run-up Prova suggests for each kind of performance: play-throughs, mock rounds, hearings, dress rehearsals.</p>
+        <div className="flex flex-wrap gap-1.5">
+          {TYPE_ORDER.map(function(id) {
+            var t = PERFORMANCE_TYPES[id];
+            return (<button key={id} type="button" onClick={function(){setTplType(id)}} className={"text-xs px-2.5 py-1 rounded-full transition-colors " + (tplType === id ? t.chipOn : "bg-gray-50 text-gray-500 ring-1 ring-inset ring-gray-200 hover:bg-gray-100")}><span aria-hidden="true">{t.icon}</span> {t.short}</button>);
+          })}
+        </div>
         <div className="space-y-2">
           {miles.map(function(m, i) {
             return (
@@ -1278,7 +1433,7 @@ function SettingsPanel(props) {
       </div>
       <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4">
         <h3 className="font-semibold text-gray-800">🔔 Notifications</h3>
-        <p className="text-xs text-gray-500">Get phone notifications for upcoming auditions and milestones.</p>
+        <p className="text-xs text-gray-500">Get phone notifications for upcoming performances and milestones.</p>
         {!pushSupported ? (
           <div className="text-sm text-gray-400">
             <p>Push notifications aren't available in this browser.</p>
@@ -1288,7 +1443,7 @@ function SettingsPanel(props) {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-700">{pushEnabled ? "Notifications on" : "Notifications off"}</p>
-              <p className="text-xs text-gray-400">{pushEnabled ? "You'll get daily reminders for milestones and auditions" : "Enable to get reminders on your phone"}</p>
+              <p className="text-xs text-gray-400">{pushEnabled ? "You'll get daily reminders for milestones and performances" : "Enable to get reminders on your phone"}</p>
             </div>
             <button
               onClick={togglePush}
@@ -1303,7 +1458,91 @@ function SettingsPanel(props) {
       <div className="flex gap-2">
         <Btn onClick={save}>Save Settings</Btn>
         <Btn variant="secondary" onClick={resetDefaults}>Reset to Defaults</Btn>
+        {saved && <span className="text-sm text-green-600 font-medium self-center">Saved!</span>}
       </div>
+    </div>
+  );
+}
+
+// One upcoming performance at a glance: countdown, how ready the repertoire
+// is, type-specific deadlines, and its prep checklist.
+function PrepCard(props) {
+  var a = props.perf;
+  var readiness = props.readiness || {};
+  var onSave = props.onSave;
+  var t = getType(a);
+  var d = daysUntil(a.date);
+  var [open, setOpen] = useState(false);
+  var ex = a.excerpts || [];
+  var readyPct = ex.length ? Math.round(ex.reduce(function(sum, e) { return sum + (RVAL[readiness[normExcerpt(e)] || "Not Started"] || 0); }, 0) / (ex.length * 4) * 100) : 0;
+  var list = a.checklist || [];
+  var doneCount = list.filter(function(c) { return c.done; }).length;
+  var deadlines = detailDeadlines(a).filter(function(x) { return daysUntil(x.date) >= 0; }).sort(function(x, y) { return x.date < y.date ? -1 : 1; });
+  var textDetails = t.details.filter(function(f) { return f.type !== "date" && (a.details || {})[f.key]; });
+
+  function toggle(id) {
+    onSave({...a, checklist: list.map(function(c) { return c.id === id ? {...c, done: !c.done} : c; })}, {quiet: true});
+  }
+
+  return (
+    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <TypeChip perf={a} short />
+            {a.round && <span className="text-xs text-gray-400">{a.round}</span>}
+          </div>
+          <h3 className="font-serif font-semibold text-gray-900 mt-1">{a.orchestra}</h3>
+          <p className="text-xs text-gray-500">{a.date ? fmtDate(a.date) : "No date yet"}{a.location ? " · " + a.location : ""}</p>
+        </div>
+        <div className="text-right shrink-0">
+          {a.date && d >= 0 ? (
+            <><div className={"font-serif text-2xl font-semibold leading-none " + (d <= 7 ? "text-red-700" : "text-gray-900")}>{d === 0 ? "Today" : d}</div>{d > 0 && <div className="text-xs text-gray-400">day{d !== 1 ? "s" : ""} to go</div>}</>
+          ) : (<Badge perf={a} />)}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <div className="flex justify-between text-xs text-gray-500 mb-1"><span>{t.repLabel} readiness</span><span>{ex.length ? readyPct + "%" : "no rep yet"}</span></div>
+          <div className="bg-gray-100 rounded-full h-1.5"><div className="bg-indigo-500 h-1.5 rounded-full transition-all" style={{width: readyPct + "%"}} /></div>
+        </div>
+        <div>
+          <div className="flex justify-between text-xs text-gray-500 mb-1"><span>Prep checklist</span><span>{list.length ? doneCount + " of " + list.length : "none"}</span></div>
+          <div className="bg-gray-100 rounded-full h-1.5"><div className="bg-brass-500 h-1.5 rounded-full transition-all" style={{width: (list.length ? Math.round(doneCount / list.length * 100) : 0) + "%"}} /></div>
+        </div>
+      </div>
+      {deadlines.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {deadlines.map(function(x) {
+            var dd = daysUntil(x.date);
+            return (<span key={x.key} className={"text-xs px-2 py-0.5 rounded-full " + (dd <= 7 ? "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200" : "bg-gray-50 text-gray-600 ring-1 ring-inset ring-gray-200")}>{x.label}: {fmtDate(x.date)}{dd === 0 ? " (today)" : " (" + dd + "d)"}</span>);
+          })}
+        </div>
+      )}
+      {(list.length > 0 || textDetails.length > 0) && (
+        <button type="button" onClick={function(){setOpen(!open)}} className="text-xs text-indigo-600 hover:text-indigo-800 font-medium">{open ? "Hide" : "Show"} checklist and details</button>
+      )}
+      {open && (
+        <div className="space-y-3 border-t border-gray-100 pt-3">
+          {list.length > 0 && (
+            <div className="space-y-1">
+              {list.map(function(c) {
+                return (
+                  <label key={c.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input type="checkbox" checked={!!c.done} onChange={function(){toggle(c.id)}} className="rounded border-gray-300 accent-indigo-600" />
+                    <span className={c.done ? "line-through text-gray-400" : "text-gray-700"}>{c.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {textDetails.length > 0 && (
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
+              {textDetails.map(function(f) { return (<div key={f.key}><dt className="text-gray-400 inline">{f.label}: </dt><dd className="text-gray-700 inline">{a.details[f.key]}</dd></div>); })}
+            </dl>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -1316,10 +1555,14 @@ function PrepPlanner(props) {
   var settings = props.settings;
   var onSwitchTab = props.onSwitchTab;
   var onUnifyExcerpt = props.onUnifyExcerpt;
+  var onSavePerformance = props.onSavePerformance;
+  var milestonesList = props.milestones || [];
+  var [typeFilter, setTypeFilter] = useState("all");
 
-  var active = auditions.filter(function(a) {
-    return ["Preparing"].indexOf(a.status) >= 0;
-  });
+  var allActive = auditions.filter(isActive);
+  var typesPresent = TYPE_ORDER.filter(function(id) { return allActive.some(function(a) { return getType(a).id === id; }); });
+  var activeFilter = typesPresent.indexOf(typeFilter) >= 0 ? typeFilter : "all";
+  var active = activeFilter === "all" ? allActive : allActive.filter(function(a) { return getType(a).id === activeFilter; });
 
   var excerptMap = useMemo(function() {
     var map = {};
@@ -1327,12 +1570,12 @@ function PrepPlanner(props) {
       (a.excerpts || []).forEach(function(e) {
         var key = normExcerpt(e);
         if (!map[key]) map[key] = {key: key, label: excLabel(e), auditions: [], excerptIds: []};
-        map[key].auditions.push({id: a.id, orchestra: getShortName(a), date: a.date, daysLeft: daysUntil(a.date)});
+        map[key].auditions.push({id: a.id, perf: a, orchestra: getShortName(a), date: a.date, daysLeft: daysUntil(a.date)});
         map[key].excerptIds.push(e.id);
       });
     });
     return map;
-  }, [active]);
+  }, [auditions, activeFilter]);
 
   var scored = useMemo(function() {
     return Object.values(excerptMap).map(function(ex) {
@@ -1408,7 +1651,7 @@ function PrepPlanner(props) {
     ];
     var noPracticeMessages = [
       "Psst... you haven't practiced this one yet!",
-      "This excerpt is waiting for its first practice session!",
+      "This one is waiting for its first practice session!",
       "Hey! Don't forget about this one — give it a try?",
     ];
     var nudgeMsg = sessions.length === 0 ? noPracticeMessages[Math.floor(Math.random() * noPracticeMessages.length)] : birdMessages[Math.floor(Math.random() * birdMessages.length)];
@@ -1420,12 +1663,12 @@ function PrepPlanner(props) {
             <div className="font-medium text-gray-900 text-sm">{ex.label}</div>
             <div className="flex flex-wrap gap-1 mt-1">
               {ex.auditions.map(function(a, i) {
-                return (<span key={i} className="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">{a.orchestra} ({a.daysLeft <= 0 ? "past" : a.daysLeft + "d"})</span>);
+                return (<PerfTag key={i} perf={a.perf} suffix={a.daysLeft === Infinity ? "" : " (" + (a.daysLeft < 0 ? "past" : a.daysLeft === 0 ? "today" : a.daysLeft + "d") + ")"} />);
               })}
             </div>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
-            {ex.numAuditions > 1 && (<span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">x{ex.numAuditions} lists</span>)}
+            {ex.numAuditions > 1 && (<span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">x{ex.numAuditions} programs</span>)}
             {practiced > 0 && (
               <button onClick={function(){setShowHistory(!showHistory)}} className="text-xs text-indigo-500 hover:text-indigo-700 font-medium flex items-center gap-1 transition-colors">
                 {minsToHM(practiced)} practiced
@@ -1541,19 +1784,34 @@ function PrepPlanner(props) {
     }
     pairs.sort(function(x, y) { return y.score - x.score; });
     return pairs;
-  }, [active]);
+  }, [auditions, activeFilter]);
 
-  if (!active.length) return (<p className="text-sm text-gray-400 text-center py-8">No active auditions to plan for.</p>);
-  if (!scored.length) return (<p className="text-sm text-gray-400 text-center py-8">Add rep lists to your auditions to see the prep plan.</p>);
+  if (!allActive.length) return (<p className="text-sm text-gray-400 text-center py-8">Nothing upcoming to plan for. Add a performance to get started.</p>);
 
   return (
     <div className="space-y-5">
-      <RunThroughPanel auditions={auditions} settings={settings} onSwitchTab={onSwitchTab} />
+      {typesPresent.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={function(){setTypeFilter("all")}} className={"text-xs px-2.5 py-1 rounded-full transition-colors " + (activeFilter === "all" ? "bg-gray-800 text-white" : "bg-white text-gray-500 ring-1 ring-inset ring-gray-200 hover:bg-gray-100")}>Everything</button>
+          {typesPresent.map(function(id) {
+            var t = PERFORMANCE_TYPES[id];
+            return (<button key={id} type="button" onClick={function(){setTypeFilter(id)}} className={"text-xs px-2.5 py-1 rounded-full transition-colors " + (activeFilter === id ? t.chipOn : "bg-white text-gray-500 ring-1 ring-inset ring-gray-200 hover:bg-gray-100")}><span aria-hidden="true">{t.icon}</span> {t.short}</button>);
+          })}
+        </div>
+      )}
+      <RunThroughPanel auditions={auditions} milestones={milestonesList} onSwitchTab={onSwitchTab} />
+      <div className="space-y-3">
+        {active.slice().sort(function(a, b) { return daysUntil(a.date) - daysUntil(b.date); }).map(function(a) {
+          return (<PrepCard key={a.id} perf={a} readiness={readiness} onSave={onSavePerformance} />);
+        })}
+      </div>
+      {!scored.length && (<p className="text-sm text-gray-400 text-center py-4">Add repertoire to your performances to see what to practice first.</p>)}
+      {scored.length > 0 && (<>
       <div className="bg-gray-50 border border-gray-200 rounded-xl overflow-hidden">
         <button onClick={function(){setShowRanking(!showRanking)}} className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-100 transition-colors">
           <div>
             <h4 className="text-sm font-semibold text-gray-700 text-left">Full Priority Ranking</h4>
-            <p className="text-xs text-gray-500 text-left">Scored by deadline + overlap + readiness</p>
+            <p className="text-xs text-gray-500 text-left">Scored by how soon, how many programs, and how ready</p>
           </div>
           <span className={"text-gray-400 transition-transform " + (showRanking ? "rotate-180" : "")}>▼</span>
         </button>
@@ -1577,8 +1835,8 @@ function PrepPlanner(props) {
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl overflow-hidden">
           <button onClick={function(){setShowROI(!showROI)}} className="w-full px-4 py-3 flex items-center justify-between hover:bg-emerald-100 transition-colors">
             <div>
-              <h4 className="text-sm font-semibold text-emerald-800 text-left">Highest ROI — on multiple lists</h4>
-              <p className="text-xs text-emerald-600 text-left">Nail these to cover ground across auditions</p>
+              <h4 className="text-sm font-semibold text-emerald-800 text-left">Most mileage: on more than one program</h4>
+              <p className="text-xs text-emerald-600 text-left">Nail these to cover ground across performances</p>
             </div>
             <span className={"text-emerald-400 transition-transform " + (showROI ? "rotate-180" : "")}>▼</span>
           </button>
@@ -1603,7 +1861,7 @@ function PrepPlanner(props) {
         <div className="bg-amber-50 border border-amber-200 rounded-xl overflow-hidden">
           <button onClick={function(){setShowOverlapFinder(!showOverlapFinder)}} className="w-full px-4 py-3 flex items-center justify-between hover:bg-amber-100 transition-colors">
             <div>
-              <h4 className="text-sm font-semibold text-amber-800 text-left">🔗 Similar excerpts found across auditions ({fuzzyOverlaps.length})</h4>
+              <h4 className="text-sm font-semibold text-amber-800 text-left">🔗 Similar repertoire across performances ({fuzzyOverlaps.length})</h4>
               <p className="text-xs text-amber-600 text-left">Unify names so practice counts for both</p>
             </div>
             <span className={"text-amber-400 transition-transform " + (showOverlapFinder ? "rotate-180" : "")}>▼</span>
@@ -1639,9 +1897,10 @@ function PrepPlanner(props) {
           )}
         </div>
       )}
-      <Section title="🔴 This Week" sub="Auditions within 7 days" color="text-red-700" items={thisWeek} />
-      <Section title="🟡 Next 2-3 Weeks" sub="Auditions within 21 days" color="text-amber-700" items={nextWeeks} />
+      <Section title="🔴 This Week" sub="Performing within 7 days" color="text-red-700" items={thisWeek} />
+      <Section title="🟡 Next 2-3 Weeks" sub="Performing within 21 days" color="text-amber-700" items={nextWeeks} />
       <Section title="🟢 Can Build Over Time" sub="21+ days out" color="text-gray-600" items={later} />
+      </>)}
     </div>
   );
 }
@@ -1937,17 +2196,17 @@ function PracticeTab(props) {
       <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
         <h4 className="text-sm font-medium text-gray-700">Log Practice</h4>
         {allEx.length === 0 ? (
-          <p className="text-sm text-gray-500">Add excerpts to an audition first.</p>
+          <p className="text-sm text-gray-500">Add repertoire to a performance first.</p>
         ) : (
           <div className="space-y-3">
             <div className="flex gap-2 flex-wrap items-end">
               <div className="flex flex-col gap-1 flex-1 min-w-48">
-                <label className="text-xs font-medium text-gray-600">Excerpt</label>
+                <label className="text-xs font-medium text-gray-600">What did you practice?</label>
                 <select className="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white" value={sel} onChange={function(e){setSel(e.target.value)}}>
                   <option value="">Select...</option>
                   {allEx.map(function(e) {
                     var names = e.auditions.map(function(a){return a.short}).filter(function(v,i,arr){return arr.indexOf(v)===i}).join(", ");
-                    return (<option key={e.normKey} value={e.normKey}>{names}: {e.label}{e.auditions.length > 1 ? " (" + e.auditions.length + " auditions)" : ""}</option>);
+                    return (<option key={e.normKey} value={e.normKey}>{names}: {e.label}{e.auditions.length > 1 ? " (" + e.auditions.length + " programs)" : ""}</option>);
                   })}
                 </select>
               </div>
@@ -2024,7 +2283,7 @@ function PracticeTab(props) {
       })()}
       {practiceLog.length > 0 && (
         <div className="space-y-1">
-          <h4 className="text-sm font-medium text-gray-600">Totals by Excerpt</h4>
+          <h4 className="text-sm font-medium text-gray-600">Totals by Piece</h4>
           {(function() {
             // Build a lookup from excerptId → normKey
             var excNormMap = {};
@@ -2122,16 +2381,21 @@ function ConductorChat(props) {
   }
 
   function buildContext() {
-    var active = auditions.filter(function(a) { return ["Preparing"].indexOf(a.status) >= 0; });
-    var lines = ["AUDITION DATA:"];
-    if (active.length === 0) lines.push("No active auditions.");
+    var active = auditions.filter(isActive);
+    var lines = ["UPCOMING PERFORMANCES:"];
+    if (active.length === 0) lines.push("Nothing upcoming.");
     active.forEach(function(a) {
       var d = daysUntil(a.date);
-      lines.push("", "- " + a.orchestra + " (" + getShortName(a) + ") — " + (a.date ? fmtDate(a.date) + " (" + (d > 0 ? d + " days away" : "past") + ")" : "No date set") + " — Status: " + a.status);
-      if (a.round) lines.push("  Round: " + a.round);
+      var t = getType(a);
+      lines.push("", "- [" + typeLabel(a) + "] " + a.orchestra + " (" + getShortName(a) + "), " + (a.date ? fmtDate(a.date) + " (" + (d > 0 ? d + " days away" : d === 0 ? "today" : "past") + ")" : "no date set") + ". Status: " + a.status);
+      lines.push("  This is " + t.coachFocus + ".");
+      if (a.round) lines.push("  " + t.roundLabel + ": " + a.round);
+      t.details.forEach(function(f) { if ((a.details || {})[f.key]) lines.push("  " + f.label + ": " + (f.type === "date" ? fmtDate(a.details[f.key]) : a.details[f.key])); });
+      var todo = (a.checklist || []).filter(function(c) { return !c.done; }).map(function(c) { return c.label; });
+      if (todo.length) lines.push("  Still to do: " + todo.join("; "));
       if (a.notes) lines.push("  Notes: " + a.notes);
       if (a.excerpts && a.excerpts.length > 0) {
-        lines.push("  Excerpts:");
+        lines.push("  " + t.repLabel + ":");
         a.excerpts.forEach(function(e) {
           var key = normExcerpt(e);
           var rLevel = (readiness || {})[key] || "Not Started";
@@ -2155,7 +2419,7 @@ function ConductorChat(props) {
     setLoading(true);
     try {
       var context = buildContext();
-      var systemPrompt = "You are the Conductor — a warm, wise, and slightly witty orchestral audition coach. Think of yourself as a favorite teacher who's been through hundreds of auditions. You're embedded in a musician's audition prep app.\n\nHere is the musician's current data:\n\n" + context + "\n\nYour personality:\n- Warm and encouraging, but honest.\n- Use occasional musical metaphors and humor\n- Be specific — reference their actual excerpts, deadlines, and notes by name\n- Keep responses concise (2-3 short paragraphs max)\n\nYour expertise:\n1. Synthesize their practice notes and give actionable feedback\n2. Suggest what to focus on based on deadlines and readiness\n3. Give specific technical tips for excerpts\n4. Help with audition nerves and mental preparation";
+      var systemPrompt = "You are the Conductor, a warm, wise, and slightly witty performance coach for musicians. Think of yourself as a favorite teacher who has prepared students for hundreds of auditions, juries, competitions and recitals. You're embedded in Prova, a musician's performance prep app.\n\nHere is the musician's current data:\n\n" + context + "\n\nEach performance is labeled with its kind. Tailor your advice to that kind of performance: preparing a recital is different from an orchestral audition, a jury or a competition. If they are preparing for several kinds at once, help them balance.\n\nYour personality:\n- Warm and encouraging, but honest.\n- Use occasional musical metaphors and humor\n- Be specific: reference their actual repertoire, deadlines, checklist items and notes by name\n- Keep responses concise (2-3 short paragraphs max)\n\nYour expertise:\n1. Synthesize their practice notes and give actionable feedback\n2. Suggest what to focus on based on deadlines and readiness\n3. Give specific technical and musical tips for their repertoire\n4. Help with performance nerves and mental preparation";
       var apiMessages = [{role: "user", content: systemPrompt + "\n\nConversation so far:\n" + newMessages.map(function(m) { return m.role + ": " + m.content; }).join("\n")}];
       if (newMessages.length > 1) {
         apiMessages = [{role: "user", content: systemPrompt + "\n\nPlease respond to the conversation below."}, {role: "assistant", content: "Of course! I'm here and ready to help."}];
@@ -2179,8 +2443,8 @@ function ConductorChat(props) {
   var quickPrompts = [
     {icon: "🎯", text: "What should I focus on today?"},
     {icon: "📋", text: "Summarize my practice notes"},
-    {icon: "🔥", text: "Tips for my most urgent excerpts"},
-    {icon: "🧠", text: "Help me with audition nerves"},
+    {icon: "🔥", text: "Tips for my most urgent repertoire"},
+    {icon: "🧠", text: "Help me with performance nerves"},
   ];
 
   return (
@@ -2200,7 +2464,7 @@ function ConductorChat(props) {
             <div className="bg-white bg-opacity-20 rounded-full p-0.5"><ConductorAvatar mood={mood} size={36} /></div>
             <div className="flex-1">
               <div className="font-semibold text-sm">The Conductor</div>
-              <div className="text-xs text-indigo-200">{loading ? "Composing a response..." : "Your audition coach"}</div>
+              <div className="text-xs text-indigo-200">{loading ? "Composing a response..." : "Your performance coach"}</div>
             </div>
             {messages.length > 0 && (<button onClick={function(){setMessages([])}} className="text-indigo-200 hover:text-white text-xs px-2 py-1 rounded hover:bg-white hover:bg-opacity-20 transition-colors" title="Start fresh">New chat</button>)}
           </div>
@@ -2211,7 +2475,7 @@ function ConductorChat(props) {
                   <div className="shrink-0 mt-0.5"><ConductorAvatar mood="happy" size={28} /></div>
                   <div className="bg-gradient-to-br from-indigo-50 to-purple-50 rounded-xl rounded-tl-sm px-3 py-2 text-sm text-gray-800">
                     <p className="font-medium">{getGreeting()}</p>
-                    <p className="text-xs mt-1 text-gray-500">I know your auditions, excerpts, and practice history. Let's make beautiful music! 🎵</p>
+                    <p className="text-xs mt-1 text-gray-500">I know what you're preparing for, your repertoire, and your practice history. Let's make beautiful music! 🎵</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 px-1">
@@ -2253,23 +2517,14 @@ function ConductorChat(props) {
   );
 }
 
-var REFLECTION_FIELDS = [
-  {key: "wentWell", label: "What went well", icon: "✅", placeholder: "What did you nail? What felt strong?"},
-  {key: "didntGoWell", label: "What didn't go well", icon: "🔻", placeholder: "What fell apart or felt shaky?"},
-  {key: "onStage", label: "How I felt on stage", icon: "🎭", placeholder: "Nerves? Confidence? Focus? Energy level?"},
-  {key: "thatMorning", label: "What I did that morning", icon: "🌅", placeholder: "Warm-up routine, food, travel, timing..."},
-  {key: "sleepNightBefore", label: "How I slept the night before", icon: "🌙", placeholder: "Hours, quality, anything that helped or hurt..."},
-  {key: "dayBefore", label: "What I did the day before", icon: "📅", placeholder: "Practice, rest, travel, social, mental prep..."},
-  {key: "generalNotes", label: "General notes", icon: "📝", placeholder: "Anything else worth remembering for next time..."},
-];
-
 function ReflectionsTab(props) {
   var auditions = props.auditions;
   var reflections = props.reflections;
   var onSave = props.onSave;
 
-  var completed = auditions.filter(function(a) { return ["Auditioned","Won","Withdrew"].indexOf(a.status) >= 0; });
-  var upcoming = auditions.filter(function(a) { return ["Preparing"].indexOf(a.status) >= 0; });
+  var completed = auditions.filter(function(a) { return !isActive(a); });
+  var upcoming = auditions.filter(isActive);
+  function fieldsFor(id) { return reflectionFields(auditions.find(function(a) { return a.id === id; })); }
 
   var [selectedId, setSelectedId] = useState(null);
   var [editing, setEditing] = useState(null);
@@ -2277,16 +2532,16 @@ function ReflectionsTab(props) {
   function startReflection(auditionId) {
     var existing = reflections[auditionId] || {};
     setSelectedId(auditionId);
-    var draft = {};
-    REFLECTION_FIELDS.forEach(function(f) { draft[f.key] = existing[f.key] || ""; });
+    var draft = {...existing};
+    fieldsFor(auditionId).forEach(function(f) { draft[f.key] = existing[f.key] || ""; });
     setEditing(draft);
   }
 
   function updateField(key, value) { setEditing(function(prev) { return {...prev, [key]: value}; }); }
   function save() { if (!selectedId || !editing) return; onSave(selectedId, editing); setSelectedId(null); setEditing(null); }
   function cancel() { setSelectedId(null); setEditing(null); }
-  function hasReflection(id) { var r = reflections[id]; if (!r) return false; return REFLECTION_FIELDS.some(function(f) { return r[f.key] && r[f.key].trim(); }); }
-  function filledCount(id) { var r = reflections[id]; if (!r) return 0; return REFLECTION_FIELDS.filter(function(f) { return r[f.key] && r[f.key].trim(); }).length; }
+  function hasReflection(id) { var r = reflections[id]; if (!r) return false; return fieldsFor(id).some(function(f) { return r[f.key] && r[f.key].trim(); }); }
+  function filledCount(id) { var r = reflections[id]; if (!r) return 0; return fieldsFor(id).filter(function(f) { return r[f.key] && r[f.key].trim(); }).length; }
 
   if (selectedId && editing) {
     var aud = auditions.find(function(a) { return a.id === selectedId; });
@@ -2294,13 +2549,14 @@ function ReflectionsTab(props) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-semibold text-gray-900">{aud ? aud.orchestra : "Audition"}</h3>
+            {aud && <TypeChip perf={aud} short className="mb-1" />}
+            <h3 className="font-semibold text-gray-900">{aud ? aud.orchestra : "Performance"}</h3>
             <p className="text-xs text-gray-400">{aud ? fmtDate(aud.date) : ""}{aud && aud.round ? " · " + aud.round : ""}</p>
           </div>
           <Btn variant="ghost" onClick={cancel} className="text-xs">← Back</Btn>
         </div>
         <div className="space-y-3">
-          {REFLECTION_FIELDS.map(function(f) {
+          {fieldsFor(selectedId).map(function(f) {
             return (
               <div key={f.key} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm overflow-hidden">
                 <div className="px-4 py-2 bg-gray-50 border-b border-gray-100"><span className="text-sm font-medium text-gray-700">{f.icon} {f.label}</span></div>
@@ -2319,21 +2575,23 @@ function ReflectionsTab(props) {
 
   return (
     <div className="space-y-5">
-      <div className="text-center py-2"><p className="text-sm text-gray-500">Reflect on past auditions to learn and improve.</p></div>
+      <div className="text-center py-2"><p className="text-sm text-gray-500">Look back on each performance to learn and improve. The questions fit the kind of performance.</p></div>
       {completed.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-sm font-semibold text-gray-700">Completed Auditions</h4>
+          <h4 className="text-sm font-semibold text-gray-700">Finished</h4>
           {completed.map(function(a) {
             var has = hasReflection(a.id);
             var filled = filledCount(a.id);
+            var REFLECTION_FIELDS = reflectionFields(a);
             return (
               <div key={a.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <h3 className="font-medium text-gray-900">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>
+                    <TypeChip perf={a} short />
+                    <h3 className="font-medium text-gray-900 mt-1">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>
                     <p className="text-xs text-gray-400 mt-0.5">{fmtDate(a.date)}{a.round ? " · " + a.round : ""}</p>
                   </div>
-                  <Badge status={a.status} />
+                  <Badge perf={a} />
                 </div>
                 {has && (
                   <div className="mt-2 flex items-center gap-2">
@@ -2356,23 +2614,23 @@ function ReflectionsTab(props) {
       )}
       {upcoming.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-sm font-semibold text-gray-400">Upcoming — reflect after the audition</h4>
+          <h4 className="text-sm font-semibold text-gray-400">Upcoming: reflect once you've performed</h4>
           {upcoming.map(function(a) {
             return (
               <div key={a.id} className="bg-gray-50 border border-gray-100 rounded-xl p-3 flex items-center justify-between opacity-60">
-                <div><span className="text-sm text-gray-500">{a.orchestra}</span><span className="text-xs text-gray-400 ml-2">{fmtDate(a.date)}</span></div>
-                <Badge status={a.status} />
+                <div><span className="text-sm text-gray-500">{getType(a).icon} {a.orchestra}</span><span className="text-xs text-gray-400 ml-2">{fmtDate(a.date)}</span></div>
+                <Badge perf={a} />
               </div>
             );
           })}
         </div>
       )}
-      {completed.length === 0 && upcoming.length === 0 && (<p className="text-sm text-gray-400 text-center py-8">No auditions yet. Reflections will appear here after you've auditioned.</p>)}
+      {completed.length === 0 && upcoming.length === 0 && (<p className="text-sm text-gray-400 text-center py-8">Nothing here yet. Reflections appear once you've performed.</p>)}
     </div>
   );
 }
 
-var INSTRUMENTS = ["Violin","Viola","Cello","Double Bass","Flute","Oboe","Clarinet","Bassoon","French Horn","Trumpet","Trombone","Bass Trombone","Tuba","Percussion","Timpani","Harp","Piano","Other"];
+var INSTRUMENTS = ["Violin","Viola","Cello","Double Bass","Flute","Oboe","Clarinet","Bassoon","Saxophone","French Horn","Trumpet","Trombone","Bass Trombone","Euphonium","Tuba","Percussion","Timpani","Harp","Guitar","Piano","Organ","Voice","Composition","Conducting","Other"];
 
 var COMPOSER_AVATARS = [
   { id: "beethoven", name: "Beethoven", hair: "#5c4033", hairStyle: "wild", skin: "#fcd34d", accent: "#1e1b4b", feature: "scowl" },
@@ -2508,7 +2766,7 @@ function ProfileTab(props) {
           </div>
           <Inp label="Birthday" type="date" value={f.birthday} onChange={function(e){update("birthday", e.target.value)}} />
           <Inp label="Teacher / Mentor" value={f.teacher} onChange={function(e){update("teacher", e.target.value)}} placeholder="Prof. Johnson" />
-          <Inp label="Current Ensemble" value={f.currentEnsemble} onChange={function(e){update("currentEnsemble", e.target.value)}} placeholder="City Symphony" />
+          <Inp label="School / Ensemble" value={f.currentEnsemble} onChange={function(e){update("currentEnsemble", e.target.value)}} placeholder="State University, City Symphony" />
           <Inp label="Years Playing" type="number" value={f.yearsPlaying} onChange={function(e){update("yearsPlaying", e.target.value)}} placeholder="12" />
         </div>
         <div className="flex flex-col gap-1">
@@ -2768,15 +3026,15 @@ function FriendsTab(props) {
     var name = evt.user_id === userId ? "You" : getFriendName(evt.user_id);
     switch(evt.event_type) {
       case "practice":
-        return name + " practiced " + (d.label || "an excerpt") + " for " + minsToHM(d.minutes || 0);
+        return name + " practiced " + (d.label || "something") + " for " + minsToHM(d.minutes || 0);
       case "audition_added":
-        return name + " added an audition: " + (d.orchestra || "");
+        return name + " added " + (d.typeLabel ? "a new " + d.typeLabel.toLowerCase() : "an audition") + ": " + (d.orchestra || "");
       case "audition_status":
-        return name + "'s " + (d.orchestra || "audition") + " status changed to " + (d.status || "");
+        return name + "'s " + (d.orchestra || "performance") + " is now: " + (d.status || "");
       case "milestone_complete":
         return name + " completed a milestone: " + (d.label || "");
       case "reflection":
-        return name + " wrote a reflection for " + (d.orchestra || "an audition");
+        return name + " wrote a reflection for " + (d.orchestra || "a performance");
       case "joined":
         return name + " joined Prova!";
       default:
@@ -3099,17 +3357,20 @@ function FriendsTab(props) {
 // ══════════════════════════════════════════════════════
 
 function exportCSV(data) {
-  var rows = [["Orchestra","Short Name","Date","Location","Status","Round","Notes","Excerpts"]];
+  var rows = [["Type","Name","Short Name","Date","Location","Status","Round","Notes","Repertoire","Details","Checklist"]];
   data.auditions.forEach(function(a) {
     var ex = (a.excerpts || []).map(function(e){return e.structured ? e.piece+"|"+e.movement+"|"+e.measures : e.freeText}).join("; ");
-    rows.push([a.orchestra, getShortName(a), a.date, a.location, a.status, a.round, a.notes, ex]);
+    var t = getType(a);
+    var det = t.details.filter(function(f){return (a.details || {})[f.key]}).map(function(f){return f.label + ": " + a.details[f.key]}).join("; ");
+    var chk = (a.checklist || []).map(function(c){return (c.done ? "[x] " : "[ ] ") + c.label}).join("; ");
+    rows.push([typeLabel(a), a.orchestra, getShortName(a), a.date, a.location, a.status, a.round, a.notes, ex, det, chk]);
   });
   var csv = rows.map(function(r){return r.map(function(c){return '"' + (c||"").replace(/"/g,'""') + '"'}).join(",")}).join("\n");
   var blob = new Blob([csv], {type:"text/csv"});
   var url = URL.createObjectURL(blob);
   var link = document.createElement("a");
   link.href = url;
-  link.download = "auditions.csv";
+  link.download = "prova-performances.csv";
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -3119,7 +3380,9 @@ export default function App(props) {
   var userId = session.user.id;
 
   var [data, setData] = useState(makeDefault());
-  var [tab, setTab] = useState("auditions");
+  var [tab, setTab] = useState("performances");
+  var [perfFilter, setPerfFilter] = useState("all");
+  var settingsRef = useRef(null);
   var [editing, setEditing] = useState(null);
   var [loading, setLoading] = useState(true);
   var [conductorMessages, setConductorMessages] = useState([]);
@@ -3200,7 +3463,13 @@ export default function App(props) {
           auditions = fresh[0]; practiceLog = fresh[1]; readiness = fresh[2]; settings = fresh[3];
         }
 
+        // Type, own label, outcome, details and checklist for each performance
+        // live in settings.performanceMeta (the auditions table predates types).
+        var metaMap = (settings && settings.performanceMeta) || {};
+        auditions = auditions.map(function(a) { return applyMeta(a, metaMap[a.id]); });
+
         if (!cancelled) {
+          settingsRef.current = settings || JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
           setData({
             auditions: auditions,
             practiceLog: practiceLog,
@@ -3237,28 +3506,45 @@ export default function App(props) {
     return function() { cancelled = true; };
   }, []);
 
-  async function saveAudition(a) {
+  // Apply a change to the latest settings (not a stale render's copy) and save.
+  async function patchSettings(fn) {
+    var next = fn(settingsRef.current || data.settings || DEFAULT_SETTINGS);
+    settingsRef.current = next;
+    setData(function(prev) { return {...prev, settings: next}; });
+    await upsertSettings(userId, next);
+    return next;
+  }
+
+  async function saveAudition(a, opts) {
+    opts = opts || {};
     try {
-      var isNew = !data.auditions.find(function(x){return x.id === a.id});
-      await upsertAudition(userId, a);
-      var idx = data.auditions.findIndex(function(x){return x.id === a.id});
-      var au = idx >= 0 ? data.auditions.map(function(x,i){return i === idx ? a : x}) : [...data.auditions, a];
-      setData(function(prev) { return {...prev, auditions: au}; });
-      setEditing(null);
+      a = {...a, type: normalizeTypeId(a.type)};
+      var prev = data.auditions.find(function(x){return x.id === a.id});
+      var isNew = !prev;
+      // The table's status column only knows the original four statuses.
+      await upsertAudition(userId, {...a, status: baseStatus(a)});
+      setData(function(d) {
+        var exists = d.auditions.some(function(x){return x.id === a.id});
+        return {...d, auditions: exists ? d.auditions.map(function(x){return x.id === a.id ? a : x}) : d.auditions.concat([a])};
+      });
+      if (!opts.quiet) setEditing(null);
+
+      var seeded = opts.seedMilestones ? milestonesFromTemplate(a, settingsRef.current || {}) : [];
+      await patchSettings(function(s) {
+        var next = {...s, performanceMeta: {...(s.performanceMeta || {}), [a.id]: {type: a.type, customLabel: a.customLabel || "", status: a.status, details: a.details || {}, checklist: a.checklist || []}}};
+        if (seeded.length) next.milestonesList = (s.milestonesList || []).concat(seeded);
+        return next;
+      });
 
       // Log activity
       if (isNew) {
-        logActivity(userId, "audition_added", {orchestra: a.orchestra, shortName: getShortName(a)});
-      } else {
-        // Check if status changed
-        var prev = data.auditions.find(function(x){return x.id === a.id});
-        if (prev && prev.status !== a.status) {
-          logActivity(userId, "audition_status", {orchestra: a.orchestra, status: a.status, shortName: getShortName(a)});
-        }
+        logActivity(userId, "audition_added", {orchestra: a.orchestra, shortName: getShortName(a), typeLabel: typeLabel(a)});
+      } else if (prev.status !== a.status) {
+        logActivity(userId, "audition_status", {orchestra: a.orchestra, status: a.status, shortName: getShortName(a), typeLabel: typeLabel(a)});
       }
     } catch(err) {
-      console.error("Save audition error:", err);
-      alert("Failed to save audition. Check console.");
+      console.error("Save performance error:", err);
+      alert("Couldn't save. Please try again.");
     }
   }
 
@@ -3291,6 +3577,11 @@ export default function App(props) {
           auditions: prev.auditions.filter(function(a){return a.id !== id}),
           practiceLog: prev.practiceLog.filter(function(p){return !deleteIds[p.id]}),
         };
+      });
+      await patchSettings(function(s) {
+        var meta = {...(s.performanceMeta || {})};
+        delete meta[id];
+        return {...s, performanceMeta: meta};
       });
     } catch(err) {
       console.error("Delete audition error:", err);
@@ -3345,26 +3636,27 @@ export default function App(props) {
 
   async function updateSettings(s) {
     try {
-      await upsertSettings(userId, s);
-      setData(function(prev) { return {...prev, settings: s}; });
+      // Keep fields other screens own (performance details, milestones) from being
+      // overwritten by a screen that loaded an older copy.
+      await patchSettings(function(cur) { return {...cur, ...s, performanceMeta: cur.performanceMeta, milestonesList: cur.milestonesList, reflections: cur.reflections}; });
     } catch(err) {
       console.error("Update settings error:", err);
     }
   }
 
   async function saveReflection(auditionId, reflection) {
-    var s = data.settings || DEFAULT_SETTINGS;
-    var updated = {...s, reflections: {...(s.reflections || {}), [auditionId]: reflection}};
-    await updateSettings(updated);
+    try {
+      await patchSettings(function(s) { return {...s, reflections: {...(s.reflections || {}), [auditionId]: reflection}}; });
+    } catch(err) { console.error("Save reflection error:", err); }
     // Log activity
     var aud = data.auditions.find(function(a){return a.id === auditionId});
     logActivity(userId, "reflection", {orchestra: aud ? aud.orchestra : "", shortName: aud ? getShortName(aud) : ""});
   }
 
   async function saveMilestonesList(milestones) {
-    var s = data.settings || DEFAULT_SETTINGS;
-    var updated = {...s, milestonesList: milestones};
-    await updateSettings(updated);
+    try {
+      await patchSettings(function(s) { return {...s, milestonesList: milestones}; });
+    } catch(err) { console.error("Save milestones error:", err); }
   }
 
   async function unifyExcerpt(auditionId, excerptId, useExcerpt) {
@@ -3380,13 +3672,11 @@ export default function App(props) {
       }
     });
     var updatedAud = {...aud, excerpts: updatedExcerpts};
-    await saveAudition(updatedAud);
+    await saveAudition(updatedAud, {quiet: true});
   }
 
   async function saveProfile(profile) {
-    var s = data.settings || DEFAULT_SETTINGS;
-    var updated = {...s, profile: profile};
-    await updateSettings(updated);
+    await updateSettings({profile: profile});
     // Sync to profiles table for friends feature
     var displayName = (profile.firstName || "") + (profile.lastName ? " " + profile.lastName : "");
     if (displayName.trim()) {
@@ -3404,14 +3694,6 @@ export default function App(props) {
 
   var settings = data.settings || DEFAULT_SETTINGS;
 
-  var stats = useMemo(function() {
-    var t = data.auditions.length;
-    var w = data.auditions.filter(function(a){return a.status === "Won"}).length;
-    var comp = data.auditions.filter(function(a){return ["Auditioned","Won"].indexOf(a.status) >= 0}).length;
-    var tp = data.practiceLog.reduce(function(s,p){return s + p.minutes}, 0);
-    return {total:t, won:w, completed:comp, totalPractice:tp, winRate: comp > 0 ? Math.round((w/comp)*100) : 0};
-  }, [data]);
-
   var sorted = useMemo(function() {
     return [...data.auditions].sort(function(a,b) {
       return (a.date ? new Date(a.date) : new Date("2099-01-01")) - (b.date ? new Date(b.date) : new Date("2099-01-01"));
@@ -3419,13 +3701,16 @@ export default function App(props) {
   }, [data.auditions]);
 
   var hasActiveMilestones = useMemo(function() {
-    var active = data.auditions.filter(function(a){return ["Preparing"].indexOf(a.status) >= 0 && a.date});
-    var miles = (settings.runThroughMilestones || []);
-    return active.some(function(a) {
-      var d = daysUntil(a.date);
-      return miles.some(function(m){return d <= m.daysOut && d > 0});
+    return ((data.settings || {}).milestonesList || []).some(function(m) {
+      return !m.completed && daysUntil(m.date) <= 7;
     });
-  }, [data.auditions, settings]);
+  }, [data.settings]);
+
+  var customLabels = useMemo(function() {
+    var seen = {};
+    data.auditions.forEach(function(a) { if (getType(a).id === "other" && a.customLabel) seen[a.customLabel.trim()] = true; });
+    return Object.keys(seen);
+  }, [data.auditions]);
 
   var [remindersDismissed, setRemindersDismissed] = useState(false);
 
@@ -3504,7 +3789,7 @@ export default function App(props) {
                 </span>
                 <span>—</span>
                 <span>{m.label}</span>
-                <span className="text-amber-500">({m.orchestra})</span>
+                {m.orchestra && <span className="text-amber-500">({m.orchestra})</span>}
               </div>
             );
           })}
@@ -3513,71 +3798,124 @@ export default function App(props) {
       )}
 
       <nav className="sticky top-0 z-20 -mx-4 px-4 py-2 bg-gray-50/85 backdrop-blur supports-[backdrop-filter]:bg-gray-50/70"><div className="flex gap-1 p-1 bg-gray-100 rounded-full overflow-x-auto no-scrollbar ring-1 ring-gray-200/70">
-        {[["auditions","Orchestral"],["dma","DMA"],["planner","Prep Planner"],["practice","Practice"],["milestones","Milestones"],["reflections","Reflections"],["friends","Friends"],["profile","Profile"],["settings","Settings"]].map(function(item) {
+        {[["performances","Performances"],["planner","Prep Planner"],["practice","Practice"],["milestones","Milestones"],["reflections","Reflections"],["friends","Friends"],["profile","Profile"],["settings","Settings"]].map(function(item) {
           return (
             <TabBtn key={item[0]} label={item[1]} active={tab === item[0]} onClick={function(){setTab(item[0])}} alert={(item[0] === "planner" || item[0] === "milestones") && hasActiveMilestones} />
           );
         })}
       </div></nav>
 
-      {tab === "auditions" && (
+      {tab === "performances" && (
         <div className="space-y-4">
           {editing ? (
-            <AuditionForm
+            <PerformanceForm
+              key={editing}
               initial={editing === "new" ? null : data.auditions.find(function(a){return a.id === editing})}
+              defaultType={perfFilter !== "all" ? perfFilter : "orchestral"}
               onSave={saveAudition}
               onCancel={function(){setEditing(null)}}
               allAuditions={data.auditions}
-              auditionType="orchestral"
+              customLabels={customLabels}
+              settings={settings}
             />
           ) : (
-            <Btn onClick={function(){setEditing("new")}}>+ New Orchestral Audition</Btn>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <Btn onClick={function(){setEditing("new")}}>+ New performance</Btn>
+              <p className="text-xs text-gray-400">Auditions, juries, competitions, recitals, or anything you name yourself.</p>
+            </div>
           )}
-          <OverlapMap auditions={sorted.filter(function(a) { return !a.type || a.type === "orchestral"; })} isDMA={false} />
           {(function() {
-            var orchestralSorted = sorted.filter(function(a) { return !a.type || a.type === "orchestral"; });
-            var ACTIVE_STATUSES = ["Preparing"];
-            var activeSorted = orchestralSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) >= 0; });
-            var pastSorted = orchestralSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) < 0; });
+            var present = TYPE_ORDER.filter(function(id) { return data.auditions.some(function(a) { return getType(a).id === id; }); });
+            var filter = present.indexOf(perfFilter) >= 0 ? perfFilter : "all";
+            var shown = filter === "all" ? sorted : sorted.filter(function(a) { return getType(a).id === filter; });
+            var activeSorted = shown.filter(isActive);
+            var pastSorted = shown.filter(function(a) { return !isActive(a); });
 
             function renderCard(a) {
               var d = daysUntil(a.date);
+              var t = getType(a);
+              var list = a.checklist || [];
+              var doneCount = list.filter(function(c){return c.done}).length;
+              var deadlines = detailDeadlines(a).filter(function(x){return daysUntil(x.date) >= 0});
+              var textDetails = t.details.filter(function(f) { return f.type !== "date" && (a.details || {})[f.key]; });
               return (
-                <div key={a.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-2 shadow-sm">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="font-semibold text-gray-900">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>
-                      <p className="text-sm text-gray-500">{fmtDate(a.date)}{a.location ? " · " + a.location : ""}{a.round ? " · " + a.round : ""}</p>
+                <div key={a.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <TypeChip perf={a} />
+                      <h3 className="font-serif text-lg font-semibold text-gray-900 mt-1.5 leading-snug">{a.orchestra} {getShortName(a) && getShortName(a) !== a.orchestra && <span className="font-sans text-sm font-normal text-gray-400">({getShortName(a)})</span>}</h3>
+                      <p className="text-sm text-gray-500">{[a.date ? fmtDate(a.date) : "No date yet", a.location, a.round].filter(Boolean).join(" · ")}</p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge status={a.status} />
-                      {a.date && d > 0 && d < 999 && (<span className={"text-xs " + (d <= 7 ? "text-red-600 font-bold" : "text-gray-400")}>{d}d</span>)}
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <Badge perf={a} />
+                      {isActive(a) && a.date && d >= 0 && d < 999 && (<span className={"text-xs " + (d <= 7 ? "text-red-600 font-bold" : "text-gray-400")}>{d === 0 ? "today" : d + "d"}</span>)}
                     </div>
                   </div>
-                  {a.excerpts.length > 0 && (
+                  {(deadlines.length > 0 || textDetails.length > 0) && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+                      {deadlines.map(function(x) { return (<span key={x.key}><span className="text-gray-400">{x.label}:</span> <span className={daysUntil(x.date) <= 7 ? "text-red-600 font-medium" : "text-gray-700"}>{fmtDate(x.date)}</span></span>); })}
+                      {textDetails.map(function(f) { return (<span key={f.key}><span className="text-gray-400">{f.label}:</span> <span className="text-gray-700">{a.details[f.key]}</span></span>); })}
+                    </div>
+                  )}
+                  {(a.excerpts || []).length > 0 && (
                     <div className="flex flex-wrap gap-1">
-                      {a.excerpts.map(function(e) { return (<span key={e.id} className="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">{excLabel(e)}</span>); })}
+                      {a.excerpts.map(function(e) { return (<span key={e.id} className="text-xs bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-200 px-2 py-0.5 rounded-full">{excLabel(e)}</span>); })}
+                    </div>
+                  )}
+                  {list.length > 0 && isActive(a) && (
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-gray-100 rounded-full h-1.5"><div className="bg-brass-500 h-1.5 rounded-full transition-all" style={{width: Math.round(doneCount / list.length * 100) + "%"}} /></div>
+                      <span className="text-xs text-gray-400 shrink-0">Prep checklist {doneCount} of {list.length}</span>
                     </div>
                   )}
                   {a.notes && (<p className="text-sm text-gray-500 italic">{a.notes}</p>)}
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex gap-2 pt-1 -ml-3">
                     <Btn variant="ghost" className="text-xs" onClick={function(){setEditing(a.id); window.scrollTo({top:0,behavior:"smooth"})}}>Edit</Btn>
+                    {isActive(a) && <Btn variant="ghost" className="text-xs" onClick={function(){setTab("planner")}}>Plan prep</Btn>}
+                    {!isActive(a) && <Btn variant="ghost" className="text-xs" onClick={function(){setTab("reflections")}}>Reflect</Btn>}
                     <Btn variant="danger" className="text-xs" onClick={function(){deleteAudition(a.id)}}>Delete</Btn>
                   </div>
                 </div>
               );
             }
 
-            if (orchestralSorted.length === 0 && !editing) return (<p className="text-sm text-gray-400 text-center py-8">No orchestral auditions yet — add one to get started.</p>);
+            if (data.auditions.length === 0 && !editing) {
+              return (
+                <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-6 text-center space-y-4">
+                  <div>
+                    <h3 className="font-serif text-xl font-semibold text-gray-900">What's your next performance?</h3>
+                    <p className="text-sm text-gray-500 mt-1">Pick one and Prova sets up the prep that fits it.</p>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-w-xl mx-auto">
+                    {TYPE_ORDER.map(function(id) {
+                      var t = PERFORMANCE_TYPES[id];
+                      return (<button key={id} type="button" onClick={function(){setPerfFilter(id); setEditing("new")}} className="flex items-center gap-2 text-left px-3 py-2.5 rounded-xl text-sm bg-gray-50 text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-white hover:ring-indigo-300 transition-colors"><span aria-hidden="true" className="text-base">{t.icon}</span><span className="leading-tight">{id === "other" ? "Something else" : t.label}</span></button>);
+                    })}
+                  </div>
+                </div>
+              );
+            }
 
             return (
               <>
+                {present.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={function(){setPerfFilter("all")}} className={"text-xs px-2.5 py-1 rounded-full transition-colors " + (filter === "all" ? "bg-gray-800 text-white" : "bg-white text-gray-500 ring-1 ring-inset ring-gray-200 hover:bg-gray-100")}>All ({sorted.length})</button>
+                    {present.map(function(id) {
+                      var t = PERFORMANCE_TYPES[id];
+                      var n = sorted.filter(function(a){return getType(a).id === id}).length;
+                      return (<button key={id} type="button" onClick={function(){setPerfFilter(id)}} className={"text-xs px-2.5 py-1 rounded-full transition-colors " + (filter === id ? t.chipOn : "bg-white text-gray-500 ring-1 ring-inset ring-gray-200 hover:bg-gray-100")}><span aria-hidden="true">{t.icon}</span> {t.short} ({n})</button>);
+                    })}
+                  </div>
+                )}
+                <OverlapMap auditions={shown} />
                 {activeSorted.map(renderCard)}
+                {activeSorted.length === 0 && pastSorted.length > 0 && (<p className="text-sm text-gray-400 text-center py-4">Nothing upcoming here right now.</p>)}
                 {pastSorted.length > 0 && (
                   <div className="pt-2">
                     <button onClick={function(){setShowPast(!showPast)}} className="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-600 transition-colors w-full">
                       <div className="flex-1 border-t border-gray-200" />
-                      <span className="shrink-0">{showPast ? "Hide" : "Show"} past auditions ({pastSorted.length})</span>
+                      <span className="shrink-0">{showPast ? "Hide" : "Show"} past performances ({pastSorted.length})</span>
                       <span className={"transition-transform " + (showPast ? "rotate-180" : "")}>▼</span>
                       <div className="flex-1 border-t border-gray-200" />
                     </button>
@@ -3594,86 +3932,12 @@ export default function App(props) {
         </div>
       )}
 
-      {tab === "dma" && (
-        <div className="space-y-4">
-          {editing ? (
-            <AuditionForm
-              initial={editing === "new" ? null : data.auditions.find(function(a){return a.id === editing})}
-              onSave={saveAudition}
-              onCancel={function(){setEditing(null)}}
-              allAuditions={data.auditions}
-              auditionType="dma"
-            />
-          ) : (
-            <Btn onClick={function(){setEditing("new")}}>+ New DMA Audition</Btn>
-          )}
-          <OverlapMap auditions={sorted.filter(function(a) { return a.type === "dma"; })} isDMA={true} />
-          {(function() {
-            var dmaSorted = sorted.filter(function(a) { return a.type === "dma"; });
-            var ACTIVE_STATUSES = ["Preparing"];
-            var activeSorted = dmaSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) >= 0; });
-            var pastSorted = dmaSorted.filter(function(a) { return ACTIVE_STATUSES.indexOf(a.status) < 0; });
-
-            function renderDMACard(a) {
-              var d = daysUntil(a.date);
-              return (
-                <div key={a.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-2 shadow-sm">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="font-semibold text-gray-900">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>
-                      <p className="text-sm text-gray-500">{fmtDate(a.date)}{a.location ? " · " + a.location : ""}{a.roundType ? " · " + a.roundType : ""}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge status={a.status} />
-                      {a.date && d > 0 && d < 999 && (<span className={"text-xs " + (d <= 7 ? "text-red-600 font-bold" : "text-gray-400")}>{d}d</span>)}
-                    </div>
-                  </div>
-                  {a.excerpts && a.excerpts.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {a.excerpts.map(function(e) { return (<span key={e.id} className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded-full">{excLabel(e)}</span>); })}
-                    </div>
-                  )}
-                  {a.notes && (<p className="text-sm text-gray-500 italic">{a.notes}</p>)}
-                  <div className="flex gap-2 pt-1">
-                    <Btn variant="ghost" className="text-xs" onClick={function(){setEditing(a.id); window.scrollTo({top:0,behavior:"smooth"})}}>Edit</Btn>
-                    <Btn variant="danger" className="text-xs" onClick={function(){deleteAudition(a.id)}}>Delete</Btn>
-                  </div>
-                </div>
-              );
-            }
-
-            if (dmaSorted.length === 0 && !editing) return (<p className="text-sm text-gray-400 text-center py-8">No DMA auditions yet — add one to get started.</p>);
-
-            return (
-              <>
-                {activeSorted.map(renderDMACard)}
-                {pastSorted.length > 0 && (
-                  <div className="pt-2">
-                    <button onClick={function(){setShowPast(!showPast)}} className="flex items-center gap-2 text-sm text-gray-400 hover:text-gray-600 transition-colors w-full">
-                      <div className="flex-1 border-t border-gray-200" />
-                      <span className="shrink-0">{showPast ? "Hide" : "Show"} past auditions ({pastSorted.length})</span>
-                      <span className={"transition-transform " + (showPast ? "rotate-180" : "")}>▼</span>
-                      <div className="flex-1 border-t border-gray-200" />
-                    </button>
-                    {showPast && (
-                      <div className="space-y-4 mt-4 opacity-75">
-                        {pastSorted.map(renderDMACard)}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </>
-            );
-          })()}
-        </div>
-      )}
-
       {tab === "planner" && (
-        <PrepPlanner auditions={data.auditions} readiness={data.readiness || {}} onSetReadiness={setReadinessLevel} practiceLog={data.practiceLog} settings={settings} onSwitchTab={setTab} onUnifyExcerpt={unifyExcerpt} />
+        <PrepPlanner auditions={data.auditions} readiness={data.readiness || {}} onSetReadiness={setReadinessLevel} practiceLog={data.practiceLog} settings={settings} milestones={(data.settings || {}).milestonesList || []} onSwitchTab={setTab} onUnifyExcerpt={unifyExcerpt} onSavePerformance={saveAudition} />
       )}
 
       {tab === "milestones" && (
-        <MilestonesTab auditions={data.auditions} milestones={(data.settings || {}).milestonesList || []} onSaveMilestones={saveMilestonesList} />
+        <MilestonesTab auditions={data.auditions} milestones={(data.settings || {}).milestonesList || []} onSaveMilestones={saveMilestonesList} settings={settings} />
       )}
 
       {tab === "practice" && (
