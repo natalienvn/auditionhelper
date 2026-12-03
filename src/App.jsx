@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { supabase } from "./supabaseClient";
+import { ProvaWordmark } from "./Brand";
 import {
   fetchAuditions, upsertAudition, deleteAuditionDB,
   fetchPracticeLog, insertPractice, deletePracticeDB, updatePracticeDB,
@@ -17,10 +18,10 @@ import {
 const SK = "aud-tracker-v4";
 const STATUSES = ["Preparing","Auditioned","Won","Withdrew"];
 const STATUS_COLORS = {
-  Preparing:"bg-yellow-100 text-yellow-800",
-  Auditioned:"bg-purple-100 text-purple-800",
-  Won:"bg-green-200 text-green-900",
-  Withdrew:"bg-red-100 text-red-700"
+  Preparing:"bg-brass-100 text-brass-700 ring-1 ring-inset ring-brass-300/60",
+  Auditioned:"bg-purple-50 text-purple-700 ring-1 ring-inset ring-purple-200",
+  Won:"bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+  Withdrew:"bg-gray-100 text-gray-500 ring-1 ring-inset ring-gray-200"
 };
 const READINESS = ["Not Started","Rough","In Progress","Nearly Ready","Performance Ready"];
 const READINESS_COLORS = {
@@ -279,10 +280,10 @@ function TabBtn(props) {
   return (
     <button
       onClick={props.onClick}
-      className={"px-3 py-2 text-sm font-medium rounded-t-lg transition-colors whitespace-nowrap relative " + (props.active ? "bg-white text-indigo-700 border-b-2 border-indigo-600" : "text-gray-500 hover:text-gray-700")}
+      className={"px-3.5 py-1.5 text-sm font-medium rounded-full transition-all whitespace-nowrap relative " + (props.active ? "bg-white text-indigo-700 shadow-sm ring-1 ring-gray-200" : "text-gray-500 hover:text-gray-800 hover:bg-white/60")}
     >
       {props.label}
-      {props.alert && <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full" />}
+      {props.alert && <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-brass-500 rounded-full ring-2 ring-gray-100" />}
     </button>
   );
 }
@@ -294,7 +295,7 @@ function Inp(props) {
   return (
     <div className="flex flex-col gap-1">
       {label && <label className="text-xs font-medium text-gray-600">{label}</label>}
-      <input className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" {...rest} />
+      <input className="border border-gray-200 bg-white rounded-lg px-3 py-2 text-sm text-gray-800 placeholder:text-gray-400 transition-shadow focus:outline-none focus:border-indigo-300 focus:ring-4 focus:ring-indigo-100" {...rest} />
     </div>
   );
 }
@@ -308,7 +309,7 @@ function Sel(props) {
   return (
     <div className="flex flex-col gap-1">
       {label && <label className="text-xs font-medium text-gray-600">{label}</label>}
-      <select className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white" {...rest}>
+      <select className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 transition-shadow focus:outline-none focus:border-indigo-300 focus:ring-4 focus:ring-indigo-100 bg-white" {...rest}>
         {options.map(function(o) { return <option key={o} value={o}>{o}</option>; })}
       </select>
     </div>
@@ -324,13 +325,13 @@ function Btn(props) {
   delete rest.variant;
   delete rest.className;
   var styles = {
-    primary: "bg-indigo-600 text-white hover:bg-indigo-700",
-    secondary: "bg-gray-100 text-gray-700 hover:bg-gray-200",
-    danger: "bg-red-50 text-red-600 hover:bg-red-100",
-    ghost: "text-gray-500 hover:text-gray-700"
+    primary: "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-800",
+    secondary: "bg-white text-gray-700 ring-1 ring-gray-200 hover:bg-gray-100",
+    danger: "text-red-700 hover:bg-red-50",
+    ghost: "text-gray-500 hover:text-gray-900 hover:bg-gray-100"
   };
   return (
-    <button className={"px-4 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-40 " + styles[variant] + " " + className} {...rest}>
+    <button className={"px-4 py-2 text-sm font-medium rounded-full transition-colors disabled:opacity-40 " + styles[variant] + " " + className} {...rest}>
       {children}
     </button>
   );
@@ -398,10 +399,10 @@ function TimerWidget(props) {
   var mm = secsLeft !== null ? String(Math.floor(secsLeft / 60)).padStart(2, "0") : "--";
   var ss = secsLeft !== null ? String(secsLeft % 60).padStart(2, "0") : "--";
   var pct = secsLeft !== null && inputMins ? Math.max(0, (1 - secsLeft / (inputMins * 60)) * 100) : 0;
-  var barColor = pct > 80 ? "#ef4444" : pct > 50 ? "#f59e0b" : "#6366f1";
+  var barColor = pct > 80 ? "#ef4444" : pct > 50 ? "#f59e0b" : "#8a2f3a";
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium text-gray-700">
           {mode === "excerpt" ? "⏱ Excerpt Timer" : "⏱ Session Timer"}
@@ -793,7 +794,7 @@ function OverlapMap(props) {
   if (overlaps.length === 0) return null;
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-sm">
+    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3 shadow-sm">
       <div className="flex items-center gap-2">
         <span className="text-base">🔗</span>
         <h3 className="text-sm font-semibold text-gray-800">
@@ -898,7 +899,7 @@ function AuditionForm(props) {
   var isDMA = f.type === "dma";
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4 shadow-sm">
+    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4 shadow-sm">
       <h3 className="font-semibold text-gray-800">{initial ? "Edit" : "New"} {isDMA ? "DMA Audition" : "Audition"}</h3>
       <div className="flex gap-2 items-center">
         <span className="text-xs text-gray-500">Type:</span>
@@ -957,7 +958,7 @@ function RunThroughPanel(props) {
   upcoming.sort(function(a,b) { return a.daysLeft - b.daysLeft; });
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-2">
+    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-2">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-gray-800">🎯 Milestones</h4>
         {onSwitchTab && (
@@ -1132,7 +1133,7 @@ function MilestonesTab(props) {
         <Btn onClick={function(){setAdding(!adding)}}>{adding ? "Cancel" : "+ Add Milestone"}</Btn>
       </div>
       {adding && (
-        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-sm">
+        <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3 shadow-sm">
           <Inp label="What" value={draft.label} onChange={function(e){setDraft({...draft, label: e.target.value})}} placeholder="Record pre-screening video" />
           <Inp label="Date" type="date" value={draft.date} onChange={function(e){setDraft({...draft, date: e.target.value})}} />
           <div>
@@ -1248,14 +1249,14 @@ function SettingsPanel(props) {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4">
         <h3 className="font-semibold text-gray-800">Timer Defaults</h3>
         <div className="grid grid-cols-2 gap-4">
           <Inp label="Excerpt timer (minutes)" type="number" value={et} onChange={function(e){setEt(e.target.value)}} min={1} />
           <Inp label="Session timer (minutes)" type="number" value={st} onChange={function(e){setSt(e.target.value)}} min={1} />
         </div>
       </div>
-      <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4">
         <h3 className="font-semibold text-gray-800">Milestones</h3>
         <p className="text-xs text-gray-500">Configure when to schedule play-throughs, mock auditions, etc.</p>
         <div className="space-y-2">
@@ -1275,7 +1276,7 @@ function SettingsPanel(props) {
           <Btn onClick={addMilestone} disabled={!newM.daysOut || !newM.label}>Add</Btn>
         </div>
       </div>
-      <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4">
         <h3 className="font-semibold text-gray-800">🔔 Notifications</h3>
         <p className="text-xs text-gray-500">Get phone notifications for upcoming auditions and milestones.</p>
         {!pushSupported ? (
@@ -1718,7 +1719,7 @@ function PracticeChart(props) {
   var maxVal = Math.max.apply(null, chartData.map(function(d) { return d.value; }).concat([1]));
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+    <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-medium text-gray-700">📊 Practice Overview</h4>
         <div className="flex gap-1">
@@ -1933,7 +1934,7 @@ function PracticeTab(props) {
       </div>
       {birdMsg && (<BirdPopup message={birdMsg} onClose={function(){setBirdMsg(null)}} />)}
       <PracticeChart practiceLog={practiceLog} />
-      <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+      <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
         <h4 className="text-sm font-medium text-gray-700">Log Practice</h4>
         {allEx.length === 0 ? (
           <p className="text-sm text-gray-500">Add excerpts to an audition first.</p>
@@ -2085,7 +2086,7 @@ function ConductorAvatar(props) {
       <g transform={"rotate(" + hatTilt + " 50 30)"}>
         <rect x="32" y="18" width="36" height="22" rx="3" fill="#1e1b4b" />
         <rect x="27" y="37" width="46" height="5" rx="2" fill="#1e1b4b" />
-        <rect x="34" y="30" width="32" height="3" rx="1" fill="#6366f1" />
+        <rect x="34" y="30" width="32" height="3" rx="1" fill="#8a2f3a" />
       </g>
       <g transform={"rotate(" + batonAngle + " 76 70)"}>
         <line x1="74" y1="70" x2="96" y2="50" stroke="#92400e" strokeWidth="2.5" strokeLinecap="round" />
@@ -2186,7 +2187,7 @@ function ConductorChat(props) {
     <>
       <div className="fixed bottom-5 right-5 z-40 flex flex-col items-center gap-1">
         {!open && !loading && (
-          <div className="bg-white border border-gray-200 rounded-xl px-3 py-1.5 shadow-md text-xs text-gray-600 animate-bounce mb-1" style={{animationDuration: "2s", animationIterationCount: 3}}>Need help? 🎶</div>
+          <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm px-3 py-1.5 shadow-md text-xs text-gray-600 animate-bounce mb-1" style={{animationDuration: "2s", animationIterationCount: 3}}>Need help? 🎶</div>
         )}
         <button onClick={function(){setOpen(!open)}} className={"rounded-full shadow-lg flex items-center justify-center transition-all duration-300 " + (open ? "w-12 h-12 bg-gray-100 hover:bg-gray-200" : "w-16 h-16 bg-gradient-to-br from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700")} title="Talk to the Conductor">
           {open ? (<span className="text-gray-500 text-lg">✕</span>) : (<ConductorAvatar mood={mood} size={52} />)}
@@ -2301,7 +2302,7 @@ function ReflectionsTab(props) {
         <div className="space-y-3">
           {REFLECTION_FIELDS.map(function(f) {
             return (
-              <div key={f.key} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+              <div key={f.key} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm overflow-hidden">
                 <div className="px-4 py-2 bg-gray-50 border-b border-gray-100"><span className="text-sm font-medium text-gray-700">{f.icon} {f.label}</span></div>
                 <textarea className="w-full px-4 py-3 text-sm text-gray-800 focus:outline-none resize-none leading-relaxed" rows={3} value={editing[f.key]} onChange={function(e){updateField(f.key, e.target.value)}} placeholder={f.placeholder} />
               </div>
@@ -2326,7 +2327,7 @@ function ReflectionsTab(props) {
             var has = hasReflection(a.id);
             var filled = filledCount(a.id);
             return (
-              <div key={a.id} className="bg-white border border-gray-200 rounded-xl p-4">
+              <div key={a.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4">
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="font-medium text-gray-900">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>
@@ -2380,7 +2381,7 @@ var COMPOSER_AVATARS = [
   { id: "brahms", name: "Brahms", hair: "#8b6914", hairStyle: "bushy", skin: "#fcd34d", accent: "#78350f", feature: "beard" },
   { id: "tchaikovsky", name: "Tchaikovsky", hair: "#6b7280", hairStyle: "neat", skin: "#fcd34d", accent: "#1e40af", feature: "moustache" },
   { id: "mahler", name: "Mahler", hair: "#1f2937", hairStyle: "parted", skin: "#fcd34d", accent: "#1e1b4b", feature: "glasses" },
-  { id: "debussy", name: "Debussy", hair: "#1f2937", hairStyle: "wavy", skin: "#fcd34d", accent: "#6366f1", feature: "dreamy" },
+  { id: "debussy", name: "Debussy", hair: "#1f2937", hairStyle: "wavy", skin: "#fcd34d", accent: "#8a2f3a", feature: "dreamy" },
   { id: "dvorak", name: "Dvořák", hair: "#78350f", hairStyle: "curly", skin: "#fcd34d", accent: "#15803d", feature: "beard" },
   { id: "shostakovich", name: "Shostakovich", hair: "#1f2937", hairStyle: "short", skin: "#fcd34d", accent: "#dc2626", feature: "glasses" },
   { id: "stravinsky", name: "Stravinsky", hair: "#9ca3af", hairStyle: "bald", skin: "#fcd34d", accent: "#f59e0b", feature: "sharp" },
@@ -2391,7 +2392,7 @@ var COMPOSER_AVATARS = [
 function ComposerAvatarSVG(props) {
   var c = props.composer;
   var size = props.size || 64;
-  if (!c) return (<svg width={size} height={size} viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#e0e7ff" /><text x="50" y="58" textAnchor="middle" fontSize="30">🎵</text></svg>);
+  if (!c) return (<svg width={size} height={size} viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="#f5e4e3" /><text x="50" y="58" textAnchor="middle" fontSize="30">🎵</text></svg>);
 
   var hairPaths = {
     wild: <><path d="M20 45 Q15 20 35 15 Q45 5 55 10 Q70 5 80 20 Q90 35 80 45" fill={c.hair} /><path d="M22 40 Q18 25 30 18" stroke={c.hair} strokeWidth="4" fill="none" /><path d="M78 40 Q82 25 70 18" stroke={c.hair} strokeWidth="4" fill="none" /></>,
@@ -2405,7 +2406,7 @@ function ComposerAvatarSVG(props) {
     short: <><path d="M25 42 Q23 25 50 20 Q77 25 75 42" fill={c.hair} /></>,
     bald: <><path d="M30 40 Q28 32 50 28 Q72 32 70 40" fill={c.hair} /></>,
     updo: <><path d="M25 45 Q22 20 50 15 Q78 20 75 45" fill={c.hair} /><ellipse cx="50" cy="12" rx="15" ry="10" fill={c.hair} /><circle cx="55" cy="8" r="3" fill={c.accent} /></>,
-    veil: <><path d="M18 55 Q15 15 50 10 Q85 15 82 55" fill="#e0e7ff" /><path d="M25 45 Q22 22 50 17 Q78 22 75 45" fill={c.hair} /></>,
+    veil: <><path d="M18 55 Q15 15 50 10 Q85 15 82 55" fill="#f5e4e3" /><path d="M25 45 Q22 22 50 17 Q78 22 75 45" fill={c.hair} /></>,
   };
 
   var features = {
@@ -2423,7 +2424,7 @@ function ComposerAvatarSVG(props) {
 
   return (
     <svg width={size} height={size} viewBox="0 0 100 100">
-      <circle cx="50" cy="50" r="48" fill="#f0f0ff" />
+      <circle cx="50" cy="50" r="48" fill="#f7f1ea" />
       {hairPaths[c.hairStyle]}
       <ellipse cx="50" cy="55" rx="25" ry="27" fill={c.skin} />
       {features[c.feature]}
@@ -2462,7 +2463,7 @@ function ProfileTab(props) {
 
   return (
     <div className="space-y-5">
-      <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-5 space-y-4">
         <div className="flex items-center gap-3">
           <button onClick={function(){setShowAvatarPicker(!showAvatarPicker)}} className="shrink-0 group relative" title="Change avatar">
             <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-indigo-200 group-hover:border-indigo-400 transition-colors">
@@ -2500,7 +2501,7 @@ function ProfileTab(props) {
           <Inp label="Last Name" value={f.lastName} onChange={function(e){update("lastName", e.target.value)}} placeholder="Smith" />
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-gray-600">Instrument</label>
-            <select className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white" value={f.instrument} onChange={function(e){update("instrument", e.target.value)}}>
+            <select className="border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 transition-shadow focus:outline-none focus:border-indigo-300 focus:ring-4 focus:ring-indigo-100 bg-white" value={f.instrument} onChange={function(e){update("instrument", e.target.value)}}>
               <option value="">Select...</option>
               {INSTRUMENTS.map(function(inst) { return <option key={inst} value={inst}>{inst}</option>; })}
             </select>
@@ -2777,7 +2778,7 @@ function FriendsTab(props) {
       case "reflection":
         return name + " wrote a reflection for " + (d.orchestra || "an audition");
       case "joined":
-        return name + " joined Audition Tracker!";
+        return name + " joined Prova!";
       default:
         return name + " did something";
     }
@@ -2861,7 +2862,7 @@ function FriendsTab(props) {
           )}
 
           {/* Add friend */}
-          <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+          <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
             <h4 className="text-sm font-semibold text-gray-800">Add a Friend</h4>
             <div className="flex gap-2">
               <button onClick={function(){setSearchMode("email"); setSearchResult(null); setSearchError("")}} className={"text-xs px-3 py-1.5 rounded-lg " + (searchMode === "email" ? "bg-indigo-100 text-indigo-700 font-medium" : "bg-gray-100 text-gray-500")}>
@@ -2950,7 +2951,7 @@ function FriendsTab(props) {
                 var avatarId = profile && profile.avatar_id;
                 var comp = avatarId ? COMPOSER_AVATARS.find(function(c) { return c.id === avatarId; }) : null;
                 return (
-                  <div key={s.id} className="bg-white border border-gray-200 rounded-xl p-4 flex items-center gap-3">
+                  <div key={s.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 flex items-center gap-3">
                     <div className="shrink-0 w-12 h-12 rounded-full overflow-hidden bg-indigo-100 flex items-center justify-center">
                       {comp ? <ComposerAvatarSVG composer={comp} size={48} /> : <span className="text-xl">🎵</span>}
                     </div>
@@ -2979,7 +2980,7 @@ function FriendsTab(props) {
       {subTab === "messages" && (
         <div className="space-y-4">
           {/* Compose */}
-          <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+          <div className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-3">
             <h4 className="text-sm font-semibold text-gray-800">💬 Send Encouragement</h4>
             {acceptedFriends.length === 0 ? (
               <p className="text-sm text-gray-400">Add friends first to send encouragement!</p>
@@ -3448,18 +3449,26 @@ export default function App(props) {
   }, [data.auditions, data.settings, loading]);
 
   if (loading) {
-    return (<div className="max-w-3xl mx-auto p-4 text-center py-20"><p className="text-gray-400 text-sm">Loading your data...</p></div>);
+    return (<div className="max-w-4xl mx-auto p-4 text-center py-20"><p className="font-serif italic text-gray-400">Tuning up…</p></div>);
   }
 
   return (
-    <div className="max-w-3xl mx-auto p-4 space-y-4 font-sans">
+    <div className="max-w-4xl mx-auto px-4 pt-5 pb-16 space-y-5 font-sans">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+        <ProvaWordmark size={28} />
+        <div className="flex items-center gap-1">
+          <span className="text-xs text-gray-400 hidden sm:inline mr-2">{session.user.email}</span>
+          <Btn variant="ghost" onClick={function(){exportCSV(data)}} className="text-xs !px-3 !py-1.5">Export CSV</Btn>
+          <Btn variant="ghost" onClick={handleSignOut} className="text-xs !px-3 !py-1.5">Sign Out</Btn>
+        </div>
+      </div>
+      <div className="pt-2">
+        <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 flex items-center gap-3">
           {(function() {
             var avatarId = settings.profile && settings.profile.avatarId;
             var comp = avatarId && COMPOSER_AVATARS.find(function(c) { return c.id === avatarId; });
-            if (comp) return <ComposerAvatarSVG composer={comp} size={32} />;
-            return <ConductorAvatar mood="happy" size={32} />;
+            if (comp) return <ComposerAvatarSVG composer={comp} size={40} />;
+            return <ConductorAvatar mood="happy" size={40} />;
           })()}
           <span>{(function() {
             var profile = settings.profile;
@@ -3472,16 +3481,11 @@ export default function App(props) {
             }
             if (name && isBirthday) return "Happy Birthday, " + name + "! 🎂";
             if (name) return "Hi, " + name + "!";
-            return "Audition Tracker";
+            return "Welcome back";
           })()}</span>
         </h1>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-gray-400 hidden sm:inline">{session.user.email}</span>
-          <Btn variant="ghost" onClick={function(){exportCSV(data)}} className="text-xs">Export CSV</Btn>
-          <Btn variant="ghost" onClick={handleSignOut} className="text-xs">Sign Out</Btn>
-        </div>
+        <p className="font-serif text-sm text-gray-500 italic mt-2 pl-[52px] max-w-xl">{dailyQuote}</p>
       </div>
-      <p className="text-xs text-gray-400 italic -mt-2">{dailyQuote}</p>
 
       {urgentMilestones.length > 0 && !remindersDismissed && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
@@ -3508,13 +3512,13 @@ export default function App(props) {
         </div>
       )}
 
-      <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
+      <nav className="sticky top-0 z-20 -mx-4 px-4 py-2 bg-gray-50/85 backdrop-blur supports-[backdrop-filter]:bg-gray-50/70"><div className="flex gap-1 p-1 bg-gray-100 rounded-full overflow-x-auto no-scrollbar ring-1 ring-gray-200/70">
         {[["auditions","Orchestral"],["dma","DMA"],["planner","Prep Planner"],["practice","Practice"],["milestones","Milestones"],["reflections","Reflections"],["friends","Friends"],["profile","Profile"],["settings","Settings"]].map(function(item) {
           return (
             <TabBtn key={item[0]} label={item[1]} active={tab === item[0]} onClick={function(){setTab(item[0])}} alert={(item[0] === "planner" || item[0] === "milestones") && hasActiveMilestones} />
           );
         })}
-      </div>
+      </div></nav>
 
       {tab === "auditions" && (
         <div className="space-y-4">
@@ -3539,7 +3543,7 @@ export default function App(props) {
             function renderCard(a) {
               var d = daysUntil(a.date);
               return (
-                <div key={a.id} className="bg-white border border-gray-200 rounded-xl p-4 space-y-2 shadow-sm">
+                <div key={a.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-2 shadow-sm">
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-semibold text-gray-900">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>
@@ -3613,7 +3617,7 @@ export default function App(props) {
             function renderDMACard(a) {
               var d = daysUntil(a.date);
               return (
-                <div key={a.id} className="bg-white border border-gray-200 rounded-xl p-4 space-y-2 shadow-sm">
+                <div key={a.id} className="bg-white border border-gray-200/70 rounded-2xl shadow-sm p-4 space-y-2 shadow-sm">
                   <div className="flex items-start justify-between">
                     <div>
                       <h3 className="font-semibold text-gray-900">{a.orchestra} <span className="text-sm font-normal text-gray-400">({getShortName(a)})</span></h3>

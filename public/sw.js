@@ -1,7 +1,7 @@
-// Service Worker for Audition Helper push notifications
+// Service Worker for Prova push notifications
 
 self.addEventListener("push", function (event) {
-  var data = { title: "Audition Helper", body: "You have an upcoming milestone!" };
+  var data = { title: "Prova", body: "You have an upcoming milestone!" };
   try {
     if (event.data) {
       data = event.data.json();
@@ -21,7 +21,7 @@ self.addEventListener("push", function (event) {
     actions: data.actions || [],
   };
 
-  event.waitUntil(self.registration.showNotification(data.title || "Audition Helper", options));
+  event.waitUntil(self.registration.showNotification(data.title || "Prova", options));
 });
 
 self.addEventListener("notificationclick", function (event) {

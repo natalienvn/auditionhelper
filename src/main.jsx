@@ -21,7 +21,7 @@ function Root() {
   if (session === undefined) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-gray-400 text-sm">Loading...</p>
+        <p className="font-serif italic text-gray-400">Prova</p>
       </div>
     );
   }
