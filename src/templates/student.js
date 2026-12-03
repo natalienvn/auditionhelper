@@ -1,0 +1,295 @@
+import { st } from "../core/status";
+
+// School band, orchestra and choir students, roughly ages 12–18.
+//
+// Plain words, short setup, and ready-made starting points for the events a
+// school musician prepares for. The starter lists are deliberately general:
+// requirements change by state, region and year, so every one of them can be
+// edited (Settings → Event templates), and a teacher or student can save their
+// own version, e.g. "Texas All-State 2027".
+
+function kind(o) {
+  return {
+    short: o.label,
+    noun: "audition",
+    hostLabel: "What is it?",
+    shortPlaceholder: "",
+    locationPlaceholder: "Where it happens",
+    repLabel: "What I need to play",
+    repNoun: "thing",
+    piecePlaceholder: "Name of the piece",
+    movementPlaceholder: "",
+    freePlaceholder: "e.g. B-flat major scale, 2 octaves",
+    showMeasures: false,
+    preferFreeText: true,
+    roundLabel: "Round",
+    rounds: [],
+    details: [],
+    reflections: [
+      { key: "judgeComments", label: "What the judges said", placeholder: "Scores, comments, anything they wrote down..." },
+      { key: "nextTime", label: "What I'd do differently next time", placeholder: "One or two things to change..." },
+    ],
+    ...o,
+  };
+}
+
+var TRIED = [
+  st("Getting ready", "active"),
+  st("Signed up", "active", "progress"),
+  st("Done", "done"),
+  st("Made it!", "success"),
+  st("Didn't make it this time", "done", "muted"),
+  st("Not going", "withdrawn"),
+];
+
+export default {
+  id: "student",
+  order: 5,
+  label: "School band, orchestra & choir",
+  prepName: "School music",
+  pick: "I'm a school student",
+  blurb: "All-state and region auditions, youth orchestra, solo & ensemble, chair tests, college auditions.",
+  glyph: "sharp",
+  color: "#c8451f",
+  simple: true,
+  audience: "student",
+  words: { event: "event", events: "events", item: "thing to practice", items: "things to practice" },
+  sections: [
+    { id: "events", label: "My events" },
+    { id: "planner", label: "What to practice" },
+    { id: "practice", label: "Practice log" },
+    { id: "milestones", label: "Steps to get ready" },
+    { id: "reflections", label: "How it went" },
+  ],
+  readinessWords: ["Haven't started", "Just learning it", "Getting there", "Almost ready", "Ready to perform"],
+  reflectionBase: [
+    { key: "wentWell", label: "What went well", placeholder: "What are you proud of?" },
+    { key: "didntGoWell", label: "What was hard", placeholder: "What felt shaky or went wrong?" },
+    { key: "onStage", label: "How I felt", placeholder: "Nervous? Calm? Excited?" },
+    { key: "thatMorning", label: "What I did to get ready that day", placeholder: "Warm-up, food, when you got there..." },
+  ],
+  coach: {
+    name: "Coach",
+    tone: "The musician is a school student between about 12 and 18. Use plain, friendly words and short sentences. Explain any musical term you use. Give one or two concrete things to do, not a long list. Encourage steady, healthy practice (short daily sessions, slow practice, breaks, sleep) and never shame them for missing days. When something depends on rules or requirements, tell them to check with their teacher or director. Do not ask for personal information.",
+    prompts: ["What should I practice today?", "How do I practice scales so they stick?", "I get really nervous. What can I do?", "How do I get better at sight-reading?"],
+  },
+  kindOrder: ["allstate", "region", "youthorch", "camp", "soloensemble", "chair", "collegeprep"],
+  kinds: {
+    allstate: kind({
+      id: "allstate",
+      label: "All-state audition",
+      hostPlaceholder: "All-State Band",
+      rounds: ["Recorded audition", "Live audition", "Area / second round"],
+      starterItems: ["Major scales (the ones on this year's list)", "Chromatic scale", "Prepared étude(s)", "Solo or required excerpt", "Sight-reading"],
+      statuses: TRIED,
+      details: [
+        { key: "registrationDue", label: "Sign-up deadline", type: "date" },
+        { key: "recordingDue", label: "Recording due", type: "date" },
+        { key: "requirementsLink", label: "Where the requirements are posted", type: "text", placeholder: "Website or handout from your director" },
+      ],
+      checklist: [
+        "Get this year's requirements from your director",
+        "Sign up and pay the fee (ask a parent)",
+        "Get the étude and solo music",
+        "Find out how scales are asked (memorized? what tempo?)",
+        "Play the whole audition for your teacher",
+        "Record yourself and listen back",
+      ],
+      milestones: [
+        { daysOut: 42, label: "All scales learned slowly" },
+        { daysOut: 28, label: "Étude learned start to finish" },
+        { daysOut: 14, label: "Play the whole audition for your teacher" },
+        { daysOut: 7, label: "Mock audition for family or friends" },
+        { daysOut: 2, label: "Easy run-through, then rest" },
+      ],
+      coachFocus: "an all-state audition for school musicians: scales, a prepared étude, a solo or excerpt, and sight-reading, usually judged blind",
+    }),
+    region: kind({
+      id: "region",
+      label: "Region / district audition",
+      hostPlaceholder: "Region Orchestra",
+      starterItems: ["Scales on this year's list", "Prepared étude or excerpt", "Sight-reading"],
+      statuses: TRIED,
+      details: [
+        { key: "registrationDue", label: "Sign-up deadline", type: "date" },
+        { key: "requirementsLink", label: "Where the requirements are posted", type: "text", placeholder: "Website or handout from your director" },
+      ],
+      checklist: [
+        "Get this year's requirements from your director",
+        "Sign up (ask a parent about the fee)",
+        "Get the music",
+        "Play it for your teacher",
+      ],
+      milestones: [
+        { daysOut: 28, label: "Scales learned slowly" },
+        { daysOut: 14, label: "Play everything for your teacher" },
+        { daysOut: 7, label: "Mock audition for family or friends" },
+        { daysOut: 2, label: "Easy run-through, then rest" },
+      ],
+      coachFocus: "a region or district honor ensemble audition for school musicians",
+    }),
+    youthorch: kind({
+      id: "youthorch",
+      label: "Youth orchestra audition",
+      hostPlaceholder: "City Youth Symphony",
+      starterItems: ["Two contrasting solo pieces (or one solo)", "Scales", "Orchestra excerpts from the list", "Sight-reading"],
+      statuses: TRIED,
+      details: [
+        { key: "applicationDue", label: "Application deadline", type: "date" },
+        { key: "recordingDue", label: "Recording due", type: "date" },
+        { key: "ensemble", label: "Which group", type: "text", placeholder: "Symphony, Philharmonic, Strings" },
+      ],
+      checklist: [
+        "Fill in the application (with a parent)",
+        "Download the excerpts",
+        "Listen to recordings of the excerpts",
+        "Play everything for your teacher",
+      ],
+      milestones: [
+        { daysOut: 35, label: "Solo learned start to finish" },
+        { daysOut: 21, label: "Excerpts learned at a slow tempo" },
+        { daysOut: 10, label: "Play everything for your teacher" },
+        { daysOut: 5, label: "Mock audition for family or friends" },
+        { daysOut: 2, label: "Easy run-through, then rest" },
+      ],
+      coachFocus: "a youth orchestra audition: a solo, scales, a few orchestra excerpts and sight-reading",
+    }),
+    camp: kind({
+      id: "camp",
+      label: "Summer camp / festival audition",
+      hostPlaceholder: "Summer music camp",
+      starterItems: ["Solo piece", "Scales", "Étude"],
+      statuses: [
+        st("Getting ready", "active"),
+        st("Applied", "active", "progress"),
+        st("Sent in", "done"),
+        st("Accepted!", "success"),
+        st("Waitlisted", "done"),
+        st("Not accepted this time", "done", "muted"),
+        st("Not going", "withdrawn"),
+      ],
+      details: [
+        { key: "applicationDue", label: "Application deadline", type: "date" },
+        { key: "recordingDue", label: "Recording due", type: "date" },
+        { key: "scholarshipDue", label: "Scholarship form due", type: "date" },
+      ],
+      checklist: [
+        "Fill in the application (with a parent)",
+        "Ask about scholarships",
+        "Ask your teacher for a recommendation",
+        "Record the audition video",
+        "Watch the video before sending it",
+      ],
+      milestones: [
+        { daysOut: 28, label: "Pieces learned start to finish" },
+        { daysOut: 14, label: "Practice recording (not the real one)" },
+        { daysOut: 5, label: "Record the real video" },
+        { daysOut: 1, label: "Send it in" },
+      ],
+      coachFocus: "a recorded audition for a summer music camp or festival",
+    }),
+    soloensemble: kind({
+      id: "soloensemble",
+      label: "Solo & ensemble festival",
+      noun: "festival",
+      hostPlaceholder: "District Solo & Ensemble",
+      starterItems: ["Solo (from the approved list)", "Scales, if asked"],
+      statuses: [
+        st("Getting ready", "active"),
+        st("Signed up", "active", "progress"),
+        st("Performed", "done"),
+        st("Top rating!", "success"),
+        st("Not going", "withdrawn"),
+      ],
+      details: [
+        { key: "registrationDue", label: "Sign-up deadline", type: "date" },
+        { key: "accompanist", label: "Accompanist", type: "text", placeholder: "Who is playing piano with you" },
+        { key: "timeSlot", label: "Performance time", type: "text", placeholder: "Saturday 10:20, Room 114" },
+      ],
+      checklist: [
+        "Pick a piece from the approved list with your teacher",
+        "Sign up with your director",
+        "Get an original copy of the music for the judge",
+        "Number the measures in the judge's copy",
+        "Rehearse with your accompanist",
+        "Decide what to wear",
+      ],
+      milestones: [
+        { daysOut: 35, label: "Piece learned start to finish" },
+        { daysOut: 21, label: "First rehearsal with your accompanist" },
+        { daysOut: 10, label: "Play it for your class or family" },
+        { daysOut: 3, label: "Run-through with your accompanist" },
+      ],
+      reflections: [
+        { key: "judgeComments", label: "Rating and judge's comments", placeholder: "Your rating and what the judge wrote..." },
+        { key: "nextTime", label: "What I'd do differently next time", placeholder: "One or two things to change..." },
+      ],
+      coachFocus: "a solo and ensemble festival: one prepared solo (often with piano), performed for a judge who gives a rating and written comments",
+    }),
+    chair: kind({
+      id: "chair",
+      label: "Chair placement / playing test",
+      noun: "chair test",
+      hostPlaceholder: "Fall chair placements",
+      starterItems: ["Passage from the concert music", "Scale(s) your director chose"],
+      statuses: [
+        st("Getting ready", "active"),
+        st("Done", "done"),
+        st("Moved up!", "success"),
+      ],
+      details: [
+        { key: "passage", label: "What your director asked for", type: "text", placeholder: "Mm. 20–48 of the march, concert F scale" },
+      ],
+      checklist: [
+        "Write down exactly what will be tested",
+        "Practice slowly with a metronome",
+        "Record yourself once and listen",
+      ],
+      milestones: [
+        { daysOut: 7, label: "Play it slowly with no stops" },
+        { daysOut: 3, label: "Play it at tempo with a metronome" },
+        { daysOut: 1, label: "One calm run-through" },
+      ],
+      coachFocus: "a chair placement or playing test in a school ensemble: a short passage and a scale, played for the director",
+    }),
+    collegeprep: kind({
+      id: "collegeprep",
+      label: "College audition",
+      hostPlaceholder: "State University School of Music",
+      rounds: ["Pre-screening video", "Live audition", "Scholarship audition"],
+      starterItems: ["Two contrasting solo pieces", "Scales", "Étude", "Sight-reading"],
+      statuses: [
+        st("Getting ready", "active"),
+        st("Applied", "active", "progress"),
+        st("Auditioned", "done"),
+        st("Accepted!", "success"),
+        st("Waitlisted", "done"),
+        st("Not admitted", "done", "muted"),
+        st("Not going", "withdrawn"),
+      ],
+      details: [
+        { key: "applicationDue", label: "Application deadline", type: "date" },
+        { key: "prescreenDue", label: "Pre-screening video due", type: "date" },
+        { key: "major", label: "Major", type: "text", placeholder: "Music education, performance" },
+        { key: "otherRequirements", label: "Other things they ask for", type: "text", placeholder: "Theory test, interview, piano" },
+      ],
+      checklist: [
+        "Read the school's audition requirements",
+        "Send the application",
+        "Ask teachers for recommendation letters",
+        "Record the pre-screening video",
+        "Sign up for an audition day",
+        "Plan the trip with a parent",
+        "Practice answering interview questions",
+      ],
+      milestones: [
+        { daysOut: 60, label: "All pieces learned start to finish" },
+        { daysOut: 30, label: "Play the whole audition for your teacher" },
+        { daysOut: 14, label: "Mock audition with interview questions" },
+        { daysOut: 7, label: "Full run-through in audition clothes" },
+        { daysOut: 2, label: "Easy run-through, then rest" },
+      ],
+      coachFocus: "a college music audition for a high-school senior: solo pieces, scales, possibly a theory test and interview",
+    }),
+  },
+};

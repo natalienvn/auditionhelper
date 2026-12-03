@@ -1,0 +1,71 @@
+import { st } from "../core/status";
+
+// Anything that doesn't fit elsewhere. The person names the kind of event themselves.
+export default {
+  id: "other",
+  order: 9,
+  label: "Something else",
+  pick: "Something else",
+  blurb: "A gig, a recording session, a masterclass. Name it yourself.",
+  glyph: "segno",
+  color: "#3b3a36",
+  simple: false,
+  words: { event: "event", events: "events", item: "piece", items: "pieces" },
+  sections: [
+    { id: "events", label: "Events" },
+    { id: "planner", label: "Prep planner" },
+    { id: "practice", label: "Practice" },
+    { id: "milestones", label: "Milestones" },
+    { id: "reflections", label: "Reflections" },
+  ],
+  coach: {
+    name: "The Conductor",
+    tone: "Speak as an experienced, practical musician helping a colleague get ready.",
+    prompts: ["What should I focus on today?", "Summarize my practice notes", "Tips for my most urgent pieces", "Help me with performance nerves"],
+  },
+  kindOrder: ["other"],
+  kinds: {
+    other: {
+      id: "other",
+      selfLabelled: true,
+      label: "Other event",
+      short: "Other",
+      noun: "event",
+      hostLabel: "Event / host",
+      hostPlaceholder: "Summer festival chamber concert",
+      shortPlaceholder: "Festival",
+      locationPlaceholder: "Venue",
+      repLabel: "Repertoire",
+      repNoun: "piece",
+      piecePlaceholder: "Piece",
+      movementPlaceholder: "",
+      freePlaceholder: "e.g. Set list item",
+      showMeasures: false,
+      roundLabel: "Part / round",
+      rounds: [],
+      statuses: [
+        st("Preparing", "active"),
+        st("Postponed", "active", "progress"),
+        st("Performed", "success"),
+        st("Cancelled", "withdrawn"),
+      ],
+      details: [
+        { key: "collaborators", label: "Collaborators", type: "text", placeholder: "Who you're performing with" },
+        { key: "callTime", label: "Call time / schedule", type: "text", placeholder: "Call 6:30, downbeat 7:30" },
+      ],
+      checklist: [
+        "Confirm date, time and venue",
+        "Finalize what you're playing",
+        "Rehearse with collaborators",
+        "Plan what to wear",
+      ],
+      milestones: [
+        { daysOut: 14, label: "Full run-through for someone" },
+        { daysOut: 7, label: "Dress rehearsal" },
+        { daysOut: 2, label: "Light run-through, then rest" },
+      ],
+      reflections: [],
+      coachFocus: "an event the musician described in their own words",
+    },
+  },
+};
